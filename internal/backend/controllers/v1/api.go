@@ -3,20 +3,21 @@ package v1
 import (
 	"net/http"
 
+	"github.com/comozen/SubHUB/internal/backend/automation"
 	"github.com/comozen/SubHUB/pkg"
 	backend2 "github.com/comozen/SubHUB/pkg/types/backend"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 )
 
-// AddJobHandler 外部 API 接口，接收入库推送（MoviePilot 等工具在整理入库完成时调用）
-func (cb *ControllerBase) AddJobHandler(c *gin.Context) {
+// AddEventHandler 外部 API 接口，接收入库事件（MoviePilot 等工具在整理入库完成时调用）
+func (cb *ControllerBase) AddEventHandler(c *gin.Context) {
 	var err error
 	defer func() {
-		cb.ErrorProcess(c, "AddJobHandler", err)
+		cb.ErrorProcess(c, "AddEventHandler", err)
 	}()
 
-	req := backend2.ReqVideoListAdd{}
+	req := backend2.ReqMediaIngestedEvent{}
 	err = c.ShouldBindJSON(&req)
 	if err != nil {
 		return
@@ -30,12 +31,21 @@ func (cb *ControllerBase) AddJobHandler(c *gin.Context) {
 		return
 	}
 
-	jobID := uuid.NewString()
-	cb.log.Infoln("AddJobHandler accepted", jobID, req.PhysicalVideoFileFullPath,
+	eventID := uuid.NewString()
+	cb.log.Infoln("AddEventHandler accepted", eventID, req.PhysicalVideoFileFullPath,
 		"video_type", req.VideoType, "is_bluray", req.IsBluray)
 
+	cb.publishIngestEvent(automation.Event{
+		EventID:    eventID,
+		VideoFPath: req.PhysicalVideoFileFullPath,
+		VideoType:  req.VideoType,
+		IsBluray:   req.IsBluray,
+	})
+
+	// job_id 是 MoviePilot 插件读取的字段，与 event_id 同值以保持兼容
 	c.JSON(http.StatusOK, backend2.ReplyJobThings{
-		JobID:   jobID,
+		EventID: eventID,
+		JobID:   eventID,
 		Message: "ok",
 	})
 }

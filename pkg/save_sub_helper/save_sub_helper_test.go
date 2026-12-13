@@ -14,7 +14,7 @@ import (
 	"github.com/sirupsen/logrus"
 )
 
-func TestWriteSubFile2VideoPathSkipsTimelineFixWhenHelperMissing(t *testing.T) {
+func TestWriteSubFile2VideoPathReturnsSavedPath(t *testing.T) {
 	settings.SetConfigRootPath(t.TempDir())
 	cfg := settings.Get()
 	cfg.AdvancedSettings.FixTimeLine = true
@@ -35,8 +35,12 @@ func TestWriteSubFile2VideoPathSkipsTimelineFixWhenHelperMissing(t *testing.T) {
 		Data: []byte("1\n00:00:01,000 --> 00:00:02,000\n你好\n"),
 	}
 
-	if err := helper.WriteSubFile2VideoPath(videoPath, subInfo, "", true, false); err != nil {
+	savedPath, err := helper.WriteSubFile2VideoPath(videoPath, subInfo, "", true, false)
+	if err != nil {
 		t.Fatalf("WriteSubFile2VideoPath() error = %v", err)
+	}
+	if savedPath == "" {
+		t.Fatal("WriteSubFile2VideoPath() savedPath is empty")
 	}
 
 	matches, err := filepath.Glob(filepath.Join(videoDir, "*.srt"))
@@ -82,7 +86,7 @@ func TestWriteSubFile2VideoPathAppliesEncodeAndChineseVariantChain(t *testing.T)
 			Data: []byte(original),
 		}
 
-		if err := helper.WriteSubFile2VideoPath(videoPath, subInfo, "", true, false); err != nil {
+		if _, err := helper.WriteSubFile2VideoPath(videoPath, subInfo, "", true, false); err != nil {
 			t.Fatalf("WriteSubFile2VideoPath() error = %v", err)
 		}
 
@@ -123,7 +127,7 @@ func TestWriteSubFile2VideoPathAppliesEncodeAndChineseVariantChain(t *testing.T)
 			Data: []byte("1\n00:00:01,000 --> 00:00:02,000\n开发后要回家\n"),
 		}
 
-		if err := helper.WriteSubFile2VideoPath(videoPath, subInfo, "", true, false); err != nil {
+		if _, err := helper.WriteSubFile2VideoPath(videoPath, subInfo, "", true, false); err != nil {
 			t.Fatalf("WriteSubFile2VideoPath() error = %v", err)
 		}
 

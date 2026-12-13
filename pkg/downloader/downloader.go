@@ -8,7 +8,6 @@ import (
 	mediaServerHelper "github.com/comozen/SubHUB/pkg/logic/media_server_helper"
 	"github.com/comozen/SubHUB/pkg/logic/sub_timeline_fixer"
 	"github.com/comozen/SubHUB/pkg/manual_upload_sub_2_local"
-	"github.com/comozen/SubHUB/pkg/preview_queue"
 	"github.com/comozen/SubHUB/pkg/save_sub_helper"
 	"github.com/comozen/SubHUB/pkg/settings"
 	subCommon "github.com/comozen/SubHUB/pkg/sub_formatter/common"
@@ -26,7 +25,6 @@ type Downloader struct {
 	mediaServer              *mediaServerHelper.MediaServerHelper             // 媒体服务器实例
 	SaveSubHelper            *save_sub_helper.SaveSubHelper                   // 保存字幕的逻辑
 	ManualUploadSub2Local    *manual_upload_sub_2_local.ManualUploadSub2Local // 手动上传字幕到本地
-	PreviewQueue             *preview_queue.PreviewQueue                      // 预览队列
 	VideoListHelper          *video_list_helper.VideoListHelper               // 媒体列表助手（含字幕信息缓存）
 
 	cacheLocker   sync.Mutex
@@ -65,7 +63,6 @@ func NewDownloader(inSubFormatter ifaces.ISubFormatter, fileDownloader *file_dow
 	downloader.VideoListHelper = video_list_helper.NewVideoListHelper(downloader.log)
 	downloader.ManualUploadSub2Local = manual_upload_sub_2_local.NewManualUploadSub2Local(
 		downloader.log, downloader.SaveSubHelper, downloader.mediaServer, downloader.VideoListHelper.RefreshOneVideoSubs)
-	downloader.PreviewQueue = preview_queue.NewPreviewQueue(downloader.log)
 
 	downloader.movieInfoMap = make(map[string]MovieInfo)
 	downloader.seasonInfoMap = make(map[string]SeasonInfo)
@@ -133,7 +130,6 @@ func (d *Downloader) ReloadSettings(inSubFormatter ifaces.ISubFormatter) error {
 	}
 	d.ManualUploadSub2Local = manual_upload_sub_2_local.NewManualUploadSub2Local(
 		d.log, d.SaveSubHelper, d.mediaServer, onSubFilesChange)
-	d.PreviewQueue = preview_queue.NewPreviewQueue(d.log)
 
 	return nil
 }

@@ -26,7 +26,7 @@ func NewSaveSubHelper(log *logrus.Logger, subFormatter ifaces.ISubFormatter, sub
 }
 
 // WriteSubFile2VideoPath 在前面需要进行语言的筛选、排序，这里仅仅是存储， extraSubPreName 这里传递是字幕的网站，有就认为是多字幕的存储。空就是单字幕，单字幕就可以setDefault
-func (s *SaveSubHelper) WriteSubFile2VideoPath(videoFileFullPath string, finalSubFile subparser.FileInfo, extraSubPreName string, setDefault bool, skipExistFile bool) error {
+func (s *SaveSubHelper) WriteSubFile2VideoPath(videoFileFullPath string, finalSubFile subparser.FileInfo, extraSubPreName string, setDefault bool, skipExistFile bool) (string, error) {
 	defer s.log.Infoln("----------------------------------")
 	videoRootPath := filepath.Dir(videoFileFullPath)
 	subNewName, subNewNameWithDefault, _ := s.SubFormatter.GenerateMixSubName(videoFileFullPath, finalSubFile.Ext, finalSubFile.Lang, extraSubPreName)
@@ -45,24 +45,23 @@ func (s *SaveSubHelper) WriteSubFile2VideoPath(videoFileFullPath string, finalSu
 		if pkg.IsFile(desSubFullPath) == true {
 			s.log.Infoln("OrgSubName:", finalSubFile.Name)
 			s.log.Infoln("Sub Skip DownAt:", desSubFullPath)
-			return nil
+			return desSubFullPath, nil
 		}
 	}
 	// 最后写入字幕
 	err := pkg.WriteFile(desSubFullPath, finalSubFile.Data)
 	if err != nil {
-		return err
+		return "", err
 	}
 
-	// 然后还需要判断是否需要校正字幕的时间轴
-	s.tryFixTimeline(videoFileFullPath, desSubFullPath)
+	// 自动校时改为异步任务，由调用方在上传完成后入队
 	// 判断是否需要转换字幕的编码
 	if settings.Get().ExperimentalFunction.AutoChangeSubEncode.Enable == true {
 		s.log.Infoln("----------------------------------")
 		s.log.Infoln("change_file_encode to", settings.Get().ExperimentalFunction.AutoChangeSubEncode.GetDesEncodeType())
 		err = change_file_encode.Process(desSubFullPath, settings.Get().ExperimentalFunction.AutoChangeSubEncode.DesEncodeType)
 		if err != nil {
-			return err
+			return "", err
 		}
 	}
 
@@ -76,7 +75,7 @@ func (s *SaveSubHelper) WriteSubFile2VideoPath(videoFileFullPath string, finalSu
 		s.log.Infoln("chs_cht_changer to", settings.Get().ExperimentalFunction.ChsChtChanger.GetDesChineseLanguageTypeString())
 		err = chs_cht_changer.Process(desSubFullPath, settings.Get().ExperimentalFunction.ChsChtChanger.DesChineseLanguageType)
 		if err != nil {
-			return err
+			return "", err
 		}
 	}
 
@@ -84,26 +83,7 @@ func (s *SaveSubHelper) WriteSubFile2VideoPath(videoFileFullPath string, finalSu
 	s.log.Infoln("OrgSubName:", finalSubFile.Name)
 	s.log.Infoln("SubDownAt:", desSubFullPath)
 
-	return nil
-}
-
-func (s *SaveSubHelper) tryFixTimeline(videoFileFullPath, desSubFullPath string) {
-	if settings.Get().AdvancedSettings.FixTimeLine == false {
-		return
-	}
-	if s.subTimelineFixerHelperEx == nil {
-		s.log.Warnln("FixTimeLine enabled but timeline fixer helper is nil, skip time fix --", desSubFullPath)
-		return
-	}
-
-	msg, err := s.subTimelineFixerHelperEx.Process(videoFileFullPath, desSubFullPath)
-	if err != nil {
-		s.log.Warnln("Skip TimeLine Fix --", desSubFullPath, err)
-		return
-	}
-	if msg != "" {
-		s.log.Infoln(msg, desSubFullPath)
-	}
+	return desSubFullPath, nil
 }
 
 func (s *SaveSubHelper) FixSubFileTimeline(videoFileFullPath, subFileFullPath string) (string, error) {

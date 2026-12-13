@@ -43,8 +43,9 @@
             >
               <q-item-section side class="csf-drawer-row__index">{{ item.label }}</q-item-section>
 
-              <q-item-section class="csf-drawer-row__main" :title="item.name">
+              <q-item-section class="csf-drawer-row__main" :title="item.title ?? item.name">
                 <span class="csf-drawer-row__title">{{ item.name }}</span>
+                <span v-if="item.subtitle" class="csf-drawer-row__subtitle">{{ item.subtitle }}</span>
               </q-item-section>
 
               <q-item-section v-if="item.embedded" side class="csf-drawer-row__ops">
@@ -151,7 +152,7 @@ import { useQuasar } from 'quasar';
 import LibraryApi from 'src/api/LibraryApi';
 import { SystemMessage } from 'src/utils/message';
 import { doFixSubtitleTimeline, getTimelineFixStatus, getUrl } from 'pages/library/use-library';
-import { groupSubtitles, embeddedSubName, embeddedSubTitle } from 'src/utils/subtitle';
+import { groupSubtitles, embeddedSubMainName, embeddedSubTitle, embeddedSubSubtitle } from 'src/utils/subtitle';
 
 const props = defineProps({
   modelValue: Boolean,
@@ -204,8 +205,9 @@ const groups = computed(() => {
       label: `内封字幕 · ${props.embeddedSubs.length}`,
       items: props.embeddedSubs.map((sub) => ({
         key: `embedded-${sub.index}`,
-        label: `#${sub.index}`,
-        name: embeddedSubName(sub),
+        label: `${sub.index}.`,
+        name: embeddedSubMainName(sub),
+        subtitle: embeddedSubSubtitle(sub),
         title: `${embeddedSubTitle(sub)}，点击预览内容`,
         embedded: true,
         sub,

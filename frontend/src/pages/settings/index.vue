@@ -39,7 +39,8 @@
 import { computed, ref } from 'vue';
 import BasicSettings from 'pages/settings/SettingsPanelBasic';
 import MediaServerSettings from 'pages/settings/SettingsPanelMediaServer';
-import SubtitleRuleSettings from 'pages/settings/SettingsPanelSubtitleRule';
+import SubtitleTimelineSettings from 'pages/settings/SettingsPanelSubtitleTimeline';
+import SubtitleNameSettings from 'pages/settings/SettingsPanelSubtitleName';
 import SubtitleEncodeSettings from 'pages/settings/SettingsPanelSubtitleEncode';
 import SubtitleSiteSettings from 'pages/settings/SettingsPanelSubtitleSite';
 import ProxySettings from 'pages/settings/SettingsPanelProxy';
@@ -83,22 +84,22 @@ const tabGroups = [
     name: 'subtitle',
     sections: [
       {
-        title: '命名与时间轴',
-        subtitle: '字幕保存时的命名格式，以及时间轴自动校正的偏移范围。',
+        title: '校准时间轴',
+        subtitle: '手动上传字幕后自动校正时间轴，以及允许的偏移范围。',
         icon: 'schedule',
-        component: SubtitleRuleSettings,
+        component: SubtitleTimelineSettings,
       },
       {
         title: '编码与简繁转换',
-        subtitle: '下载后自动转换字幕编码，并可附加简繁互转处理。',
-        icon: 'translate',
+        subtitle: '上传字幕时自动转换编码，并可附加简繁互转处理。',
+        icon: 'text_fields',
         component: SubtitleEncodeSettings,
       },
       {
-        title: '字幕搜索站点',
-        subtitle: '配置外部字幕搜索入口，关键词用 %s 占位。',
-        icon: 'search',
-        component: SubtitleSiteSettings,
+        title: '字幕命名',
+        subtitle: '字幕保存时的命名格式，修改后需要重启容器。',
+        icon: 'label',
+        component: SubtitleNameSettings,
       },
     ],
   },
@@ -116,6 +117,12 @@ const tabGroups = [
         subtitle: '用于补全影片信息的 TMDB API 密钥与备用地址。',
         icon: 'movie',
         component: TmdbSettings,
+      },
+      {
+        title: '字幕搜索站点',
+        subtitle: '配置外部字幕搜索入口，关键词用 %s 占位。',
+        icon: 'search',
+        component: SubtitleSiteSettings,
       },
       {
         title: '开发者接口',

@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/comozen/SubHUB/frontend/dist"
-	"github.com/comozen/SubHUB/pkg"
 	"github.com/comozen/SubHUB/pkg/common"
 	"github.com/comozen/SubHUB/pkg/downloader"
 	"github.com/comozen/SubHUB/pkg/local_http_proxy_server"
@@ -86,13 +85,6 @@ func (b *BackEnd) start() {
 	engine.StaticFS(dist.SpaFolderFonts, dist.Assets(dist.SpaFolderName+dist.SpaFolderFonts, dist.SpaFonts))
 	engine.StaticFS(dist.SpaFolderIcons, dist.Assets(dist.SpaFolderName+dist.SpaFolderIcons, dist.SpaIcons))
 	engine.StaticFS(dist.SpaFolderImages, dist.Assets(dist.SpaFolderName+dist.SpaFolderImages, dist.SpaImages))
-
-	previewCacheFolder, err := pkg.GetVideoAndSubPreviewCacheFolder()
-	if err != nil {
-		b.logger.Errorln("GetVideoAndSubPreviewCacheFolder Error:", err)
-		return
-	}
-	engine.StaticFS("/static/preview", http.Dir(previewCacheFolder))
 
 	engine.Any("/api", func(c *gin.Context) {
 		c.Redirect(http.StatusMovedPermanently, "/")

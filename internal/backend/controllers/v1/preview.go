@@ -18,26 +18,6 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-func (cb *ControllerBase) PreviewCleanUp(c *gin.Context) {
-	var err error
-	defer func() {
-		// 统一的异常处理
-		cb.ErrorProcess(c, "PreviewCleanUp", err)
-	}()
-
-	if len(cb.downloader.PreviewQueue.ListJob()) > 0 {
-		c.JSON(http.StatusOK, backend2.ReplyCommon{Message: "false"})
-		return
-	}
-
-	err = pkg.ClearVideoAndSubPreviewCacheFolder()
-	if err != nil {
-		return
-	}
-	c.JSON(http.StatusOK, backend2.ReplyCommon{Message: "true"})
-	return
-}
-
 func (cb *ControllerBase) PreviewSearchOtherWeb(c *gin.Context) {
 	var err error
 	defer func() {

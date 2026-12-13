@@ -35,7 +35,6 @@ import { decodeSubtitle, parseSubtitle } from 'src/utils/subtitle';
 const props = defineProps({
   modelValue: Boolean,
   url: String,
-  content: String,
   name: String,
 });
 
@@ -53,8 +52,8 @@ const cues = ref([]);
 const fileName = computed(() => props.name ?? (props.url ?? '').split(/\/|\\/).pop());
 
 watch(
-  () => [props.modelValue, props.url, props.content],
-  async ([visible, url, content]) => {
+  () => [props.modelValue, props.url],
+  async ([visible, url]) => {
     if (visible !== true) {
       return;
     }
@@ -64,9 +63,7 @@ watch(
     cues.value = [];
 
     try {
-      if (content) {
-        cues.value = parseSubtitle(content, '.srt');
-      } else if (url) {
+      if (url) {
         const res = await fetch(getUrl(url));
         if (res.ok === false) {
           throw new Error(`HTTP ${res.status}`);

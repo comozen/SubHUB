@@ -2,7 +2,7 @@
   <q-btn label="推送字幕" v-if="show" color="primary" icon="send" @click="confirm">
     <template v-slot:loading>
       <q-spinner class="on-left" />
-      推送字幕中...
+      推送中...
     </template>
   </q-btn>
 </template>

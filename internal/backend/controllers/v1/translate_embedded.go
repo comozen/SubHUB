@@ -40,21 +40,35 @@ func (cb *ControllerBase) TranslateEmbeddedSub(c *gin.Context) {
 		return
 	}
 
-	aiSettings := settings.Get().AiSettings
-	if aiSettings == nil || aiSettings.Enable == false {
-		err = errors.New("AI 能力未启用，请先在设置里配置")
+	record, err := cb.acceptTranslate(req.VideoFPath, req.StreamIndex, req.OutputFormat)
+	if err != nil {
 		return
 	}
+
+	cb.log.Infoln("TranslateEmbeddedSub accepted", record.ID, record.VideoName, "stream", req.StreamIndex)
+
+	c.JSON(http.StatusOK, backend2.ReplyTranslateEmbedded{
+		RecordID: record.ID,
+		Status:   record.Status,
+	})
+}
+
+// acceptTranslate 落一条翻译任务并启动后台链路，HTTP 接口与入库自动翻译共用
+func (cb *ControllerBase) acceptTranslate(videoFPath string, streamIndex int, outputFormat string) (models.TaskRecord, error) {
+
+	aiSettings := settings.Get().AiSettings
+	if aiSettings == nil || aiSettings.Enable == false {
+		return models.TaskRecord{}, errors.New("AI 能力未启用，请先在设置里配置")
+	}
 	if aiSettings.BaseUrl == "" || aiSettings.Model == "" {
-		err = errors.New("AI 接口地址或模型未配置")
-		return
+		return models.TaskRecord{}, errors.New("AI 接口地址或模型未配置")
 	}
 
 	// ffprobe 只读文件头，拿源语言不会卡住接口
 	sourceLang := ""
-	if subs, perr := ffmpeg_helper.ProbeEmbeddedTextSubs(req.VideoFPath); perr == nil {
+	if subs, perr := ffmpeg_helper.ProbeEmbeddedTextSubs(videoFPath); perr == nil {
 		for _, sub := range subs {
-			if sub.Index == req.StreamIndex {
+			if sub.Index == streamIndex {
 				sourceLang = sub.Language
 				break
 			}
@@ -63,12 +77,12 @@ func (cb *ControllerBase) TranslateEmbeddedSub(c *gin.Context) {
 
 	// 之前导出的源字幕直接复用，避免重复扫描整个视频文件。
 	// 按视频所在目录匹配，同一部电影换了片源也能命中；老记录没有目录字段时退回完整路径匹配。
-	movieDir := filepath.Base(filepath.Dir(req.VideoFPath))
+	movieDir := filepath.Base(filepath.Dir(videoFPath))
 	var reusedCues []translate_eval.Cue
 	var lastRecord models.TaskRecord
 	if ferr := dao.GetDb().
 		Where("stream_index = ? AND source_sub_content <> '' AND (movie_dir = ? OR video_f_path = ?)",
-			req.StreamIndex, movieDir, req.VideoFPath).
+			streamIndex, movieDir, videoFPath).
 		Order("id desc").First(&lastRecord).Error; ferr == nil {
 		if cues, perr := translate_eval.ParseSrt(lastRecord.SourceSubContent); perr == nil {
 			reusedCues = cues
@@ -77,10 +91,10 @@ func (cb *ControllerBase) TranslateEmbeddedSub(c *gin.Context) {
 
 	record := models.TaskRecord{
 		Kind:        models.TaskKindTranslate,
-		VideoFPath:  req.VideoFPath,
-		VideoName:   filepath.Base(req.VideoFPath),
+		VideoFPath:  videoFPath,
+		VideoName:   filepath.Base(videoFPath),
 		MovieDir:    movieDir,
-		StreamIndex: req.StreamIndex,
+		StreamIndex: streamIndex,
 		SourceLang:  sourceLang,
 		TargetLang:  "zh",
 		ModelName:   aiSettings.Model,
@@ -93,9 +107,8 @@ func (cb *ControllerBase) TranslateEmbeddedSub(c *gin.Context) {
 		record.TotalCues = len(reusedCues)
 		record.CueCount = len(reusedCues)
 	}
-	err = dao.GetDb().Create(&record).Error
-	if err != nil {
-		return
+	if err := dao.GetDb().Create(&record).Error; err != nil {
+		return models.TaskRecord{}, err
 	}
 
 	client := &translate_eval.LLMClient{
@@ -111,14 +124,9 @@ func (cb *ControllerBase) TranslateEmbeddedSub(c *gin.Context) {
 	ctx, cancel := context.WithCancel(context.Background())
 	translateTasks.Store(record.ID, cancel)
 
-	go cb.runTranslate(ctx, record.ID, req.VideoFPath, req.StreamIndex, client, aiSettings.SystemPrompt, aiSettings.BatchSize, reusedCues, req.OutputFormat)
+	go cb.runTranslate(ctx, record.ID, videoFPath, streamIndex, client, aiSettings.SystemPrompt, aiSettings.BatchSize, reusedCues, outputFormat)
 
-	cb.log.Infoln("TranslateEmbeddedSub accepted", record.ID, record.VideoName, "stream", req.StreamIndex)
-
-	c.JSON(http.StatusOK, backend2.ReplyTranslateEmbedded{
-		RecordID: record.ID,
-		Status:   models.TaskStatusRunning,
-	})
+	return record, nil
 }
 
 // runTranslate 在后台完成导出、翻译与落盘，请求断开不影响它继续跑

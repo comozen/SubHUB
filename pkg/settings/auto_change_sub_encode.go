@@ -9,7 +9,7 @@ func (a AutoChangeSubEncode) GetDesEncodeType() string {
 	if a.DesEncodeType == 0 {
 		return "UTF-8"
 	} else if a.DesEncodeType == 1 {
-		return "GBK2312"
+		return "GBK"
 	} else {
 		return "no support type"
 	}

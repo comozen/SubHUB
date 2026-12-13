@@ -134,6 +134,67 @@ func mergedEntries(tail3, tail2 map[string]string) map[string]string {
 	return merged
 }
 
+// MergeRecentItemIDs 拉最近 limit 条条目合并进现有缓存，旧条目保留；新入库的条目按创建时间排在最前
+func (m *MediaServerHelper) MergeRecentItemIDs(ms *settings.MediaServerSettings, limit int) error {
+
+	if m == nil || m.api == nil || ms == nil || ms.Enable == false {
+		return nil
+	}
+
+	items, err := m.api.ListRecentItems(ms, limit)
+	if err != nil {
+		return err
+	}
+	newTail3, newTail2 := buildItemIDEntries(items.Items)
+
+	cacheFileFPath, err := itemIDCacheFileFPath()
+	if err != nil {
+		return err
+	}
+
+	tail3 := make(map[string]string)
+	tail2 := make(map[string]string)
+	if pkg.IsFile(cacheFileFPath) == true {
+		var cacheFile itemIDCacheFile
+		if err = strcut_json.ToStruct(cacheFileFPath, &cacheFile); err == nil &&
+			cacheFile.Kind == ms.NormalizeKind() && cacheFile.AddressURL == ms.AddressUrl {
+			tail3 = cacheFile.EntriesTail3
+			tail2 = cacheFile.EntriesTail2
+		}
+	}
+	if tail3 == nil {
+		tail3 = make(map[string]string)
+	}
+	if tail2 == nil {
+		tail2 = make(map[string]string)
+	}
+	for key, id := range newTail3.entries {
+		tail3[key] = id
+	}
+	for key, id := range newTail2.entries {
+		tail2[key] = id
+	}
+
+	if err = strcut_json.ToFile(cacheFileFPath, itemIDCacheFile{
+		Kind:         ms.NormalizeKind(),
+		AddressURL:   ms.AddressUrl,
+		EntriesTail3: tail3,
+		EntriesTail2: tail2,
+	}); err != nil {
+		return err
+	}
+
+	itemIDCache.Lock()
+	itemIDCache.entries = mergedEntries(tail3, tail2)
+	itemIDCache.kind = ms.NormalizeKind()
+	itemIDCache.addressURL = ms.AddressUrl
+	itemIDCache.loaded = true
+	itemIDCache.Unlock()
+
+	m.log.Infoln("MergeRecentItemIDs", len(newTail3.entries), len(newTail2.entries))
+	return nil
+}
+
 func (m *MediaServerHelper) lookupItemID(ms *settings.MediaServerSettings, videoFPath string) (string, bool) {
 
 	kind := ms.NormalizeKind()

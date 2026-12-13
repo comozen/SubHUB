@@ -97,7 +97,6 @@ func InitRouter(
 		GroupV1.POST("/video/list/series_poster", cbV1.SeriesPoster)
 		GroupV1.POST("/video/list/one_movie_subs", cbV1.OneMovieSubs)
 		GroupV1.POST("/video/list/one_series_subs", cbV1.OneSeriesSubs)
-		GroupV1.POST("/video/list/embedded_sub_content", cbV1.EmbeddedSubContent)
 
 		GroupV1.POST("/subtitles/refresh_media_server_sub_list", cbV1.RefreshMediaServerSubList)
 		GroupV1.POST("/subtitles/translate_embedded", cbV1.TranslateEmbeddedSub)
@@ -109,14 +108,8 @@ func InitRouter(
 		GroupV1.POST("/subtitles/manual_upload_2_local", cbV1.ManualUploadSubtitle2Local)
 		GroupV1.POST("/subtitles/fix_timeline", cbV1.FixSubtitleTimeline)
 		GroupV1.POST("/subtitles/delete_one", cbV1.DeleteSubtitle)
-		GroupV1.POST("/subtitles/manual_upload_result", cbV1.ManualUploadSubtitleResult)
 		GroupV1.GET("/subtitles/list_manual_upload_2_local_job", cbV1.ListManualUploadSubtitle2LocalJob)
-		GroupV1.POST("/subtitles/is_manual_upload_2_local_in_queue", cbV1.IsManualUploadSubtitle2LocalJobInQueue)
-		GroupV1.POST("/subtitles/get_generate_upload_url_info", cbV1.GetGenerateUploadURLHandle)
 
-		GroupV1.POST("/preview/clean_up", cbV1.PreviewCleanUp)
-		GroupV1.GET("/preview/playlist/:videofpathbase64", cbV1.HlsPlaylist)
-		GroupV1.GET("/preview/segments/:resolution/:segment/:videofpathbase64", cbV1.HlsSegment)
 		GroupV1.POST("/preview/search_other_web", cbV1.PreviewSearchOtherWeb)
 	}
 
@@ -125,7 +118,9 @@ func InitRouter(
 	{
 		GroupAPIV1.Use(middle.CheckApiAuth())
 
-		GroupAPIV1.POST("/add-job", cbV1.AddJobHandler)
+		GroupAPIV1.POST("/add-event", cbV1.AddEventHandler)
+		// add-job 是旧路径，MoviePilot 插件硬编码调用，保留兼容
+		GroupAPIV1.POST("/add-job", cbV1.AddEventHandler)
 		GroupAPIV1.GET("/job-status", cbV1.GetJobStatusHandler)
 	}
 

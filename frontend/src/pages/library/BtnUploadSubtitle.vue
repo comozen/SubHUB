@@ -52,7 +52,12 @@ const upload = async () => {
   formData.append('video_f_path', props.path);
   formData.append('file', uploadFile.value[0]);
   isInQueue.value = true;
-  await LibraryApi.uploadSubtitle(formData);
+  const [, err] = await LibraryApi.uploadSubtitle(formData);
+  if (err) {
+    isInQueue.value = false;
+    SystemMessage.error(err?.response?.data?.message || err.message || '字幕上传失败');
+    return;
+  }
   SystemMessage.success('字幕已加入处理队列，稍后会自动刷新结果', {
     timeout: 3000,
   });

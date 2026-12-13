@@ -17,6 +17,9 @@ type OneVideoInfo struct {
 	SubUrlList               []string          `json:"sub_url_list"`
 	MediaServerInsideVideoID string            `json:"media_server_inside_video_id"`
 	EmbeddedSubs             []EmbeddedSubInfo `json:"embedded_subs"`
+	HasExternalChinese       bool              `json:"has_external_chinese"`
+	HasEmbeddedChinese       bool              `json:"has_embedded_chinese"`
+	HasDanmaku               bool              `json:"has_danmaku"`
 }
 
 type SeasonInfoV2 struct {

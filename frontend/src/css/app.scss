@@ -47,6 +47,14 @@
   --csf-primary: #1677ff;
   --csf-primary-soft: rgba(22, 119, 255, 0.1);
   --csf-primary-soft-strong: rgba(22, 119, 255, 0.18);
+  /* 胶囊底色：soft 的去透明实色版，叠在海报/封面上也清晰 */
+  --csf-primary-chip: #e8f1ff;
+  --csf-success-chip: #e6f6ee;
+  --csf-success-chip-hover: #d5efe1;
+  --csf-warning-chip: #fdf5e6;
+  /* 外挂中字用紫色，和绿色的「字幕列表」入口区分开 */
+  --csf-purple-chip: #f0e9fd;
+  --csf-purple-text: #6a3fc4;
   --csf-primary-ring: rgba(22, 119, 255, 0.28);
   --csf-primary-glow: rgba(22, 119, 255, 0.08);
   --csf-primary-wash: rgba(22, 119, 255, 0.04);
@@ -597,17 +605,17 @@ a {
 }
 
 .csf-drawer-group__pill--sub {
-  background: var(--csf-success-soft);
-  color: var(--csf-success-text);
+  background: var(--csf-purple-chip);
+  color: var(--csf-purple-text);
 }
 
 .csf-drawer-group__pill--danmaku {
-  background: var(--csf-warning-soft);
+  background: var(--csf-warning-chip);
   color: var(--csf-warning-text);
 }
 
 .csf-drawer-group__pill--embedded {
-  background: var(--csf-primary-soft);
+  background: var(--csf-primary-chip);
   color: var(--csf-primary);
 }
 
@@ -637,6 +645,15 @@ a {
   font-weight: 600;
   line-height: 1.5;
   color: var(--csf-text);
+}
+
+/* 轨标题里抽出的结构化标记（简体/繁体、SDH / Stripped / Forced），作为副标题单独一行 */
+.csf-drawer-row__subtitle {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--csf-text-subtle);
 }
 
 /* 行内操作容器：间距统一，按钮尺寸由 .csf-icon-btn 控制 */
@@ -679,45 +696,6 @@ a {
   .csf-drawer-row .csf-drawer-row__ops {
     padding-left: var(--csf-space-2);
   }
-}
-
-/* ==========================================================
-   内封字幕胶囊（全局，抽屉行内 / TV 封面 / 电影封面共用）
-   视觉完全一致：半透明白底 + 磨砂 + 蓝色边框
-   ---------------------------------------------------------- */
-.tv-card__embedded,
-.movie-card__embedded,
-.tv-detail__embedded {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  max-width: 180px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--csf-surface-chip);
-  border: 1px solid var(--csf-border-strong);
-  backdrop-filter: blur(4px);
-  color: var(--csf-info);
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1.4;
-  white-space: nowrap;
-
-  .tv-card__embedded-text,
-  .movie-card__embedded-text,
-  .tv-detail__embedded-text {
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-}
-
-/* 封面角标特有：绝对定位在海报左上角（TV + 电影都一样） */
-.tv-card__embedded,
-.movie-card__embedded {
-  position: absolute;
-  top: 16px;
-  left: 16px;
-  max-width: calc(100% - 32px);
 }
 
 /* ==========================================================

@@ -2,7 +2,7 @@
   <q-btn label="更新媒体库" color="primary" icon="refresh" @click="confirm" :loading="refreshCacheLoading">
     <template v-slot:loading>
       <q-spinner class="on-left" />
-      更新媒体库中...
+      更新中...
     </template>
   </q-btn>
 </template>

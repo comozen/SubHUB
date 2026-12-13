@@ -1,0 +1,670 @@
+{
+    "programs": [
+
+    ],
+    "stream_groups": [
+
+    ],
+    "streams": [
+        {
+            "index": 3,
+            "codec_name": "subrip",
+            "disposition": {
+                "default": 0,
+                "forced": 0
+            },
+            "tags": {
+                "language": "eng",
+                "title": "English (SDH)"
+            }
+        },
+        {
+            "index": 4,
+            "codec_name": "subrip",
+            "disposition": {
+                "default": 0,
+                "forced": 0
+            },
+            "tags": {
+                "language": "eng",
+                "title": "English [Stripped]"
+            }
+        },
+        {
+            "index": 5,
+            "codec_name": "subrip",
+            "disposition": {
+                "default": 0,
+                "forced": 0
+            },
+            "tags": {
+                "language": "eng",
+                "title": "English"
+            }
+        },
+        {
+            "index": 6,
+            "codec_name": "subrip",
+            "disposition": {
+                "default": 0,
+                "forced": 0
+            },
+            "tags": {
+                "language": "eng",
+                "title": "English"
+            }
+        },
+        {
+            "index": 7,
+            "codec_name": "subrip",
+            "disposition": {
+                "default": 0,
+                "forced": 1
+            },
+            "tags": {
+                "language": "eng",
+                "title": "English (Forced)"
+            }
+        },
+        {
+            "index": 8,
+            "codec_name": "subrip",
+            "disposition": {
+                "default": 0,
+                "forced": 0
+            },
+            "tags": {
+                "language": "kor",
+                "title": "Korean (SDH)"
+            }
+        },
+        {
+            "index": 9,
+            "codec_name": "subrip",
+            "disposition": {
+                "default": 0,
+                "forced": 0
+            },
+            "tags": {
+                "language": "kor",
+                "title": "Korean [Stripped]"
+            }
+        },
+        {
+            "index": 10,
+            "codec_name": "subrip",
+            "disposition": {
+                "default": 0,
+                "forced": 0
+            },
+            "tags": {
+                "language": "kor",
+                "title": "Korean"
+            }
+        },
+        {
+            "index": 11,
+            "codec_name": "subrip",
+            "disposition": {
+                "default": 0,
+                "forced": 0
+            },
+            "tags": {
+                "language": "ara",
+                "title": "Arabic"
+            }
+        },
+        {
+            "index": 12,
+            "codec_name": "subrip",
+            "disposition": {
+                "default": 0,
+                "forced": 0
+            },
+            "tags": {
+                "language": "cze",
+                "title": "Czech"
+            }
+        },
+        {
+            "index": 13,
+            "codec_name": "subrip",
+            "disposition": {
+                "default": 0,
+                "forced": 0
+            },
+            "tags": {
+                "language": "cze",
+                "title": "Czech"
+            }
+        },
+        {
+            "index": 14,
+            "codec_name": "subrip",
+            "disposition": {
+                "default": 0,
+                "forced": 0
+            },
+            "tags": {
+                "language": "dan",
+                "title": "Danish"
+            }
+        },
+        {
+            "index": 15,
+            "codec_name": "subrip",
+            "disposition": {
+                "default": 0,
+                "forced": 0
+            },
+            "tags": {
+                "language": "ger",
+                "title": "German"
+            }
+        },
+        {
+            "index": 16,
+            "codec_name": "subrip",
+            "disposition": {
+                "default": 0,
+                "forced": 0
+            },
+            "tags": {
+                "language": "ger",
+                "title": "German"
+            }
+        },
+        {
+            "index": 17,
+            "codec_name": "subrip",
+            "disposition": {
+                "default": 0,
+                "forced": 0
+            },
+            "tags": {
+                "language": "gre",
+                "title": "Modern Greek (1453-)"
+            }
+        },
+        {
+            "index": 18,
+            "codec_name": "subrip",
+            "disposition": {
+                "default": 0,
+                "forced": 0
+            },
+            "tags": {
+                "language": "spa",
+                "title": "Spanish (SDH)"
+            }
+        },
+        {
+            "index": 19,
+            "codec_name": "subrip",
+            "disposition": {
+                "default": 0,
+                "forced": 0
+            },
+            "tags": {
+                "language": "spa",
+                "title": "Spanish [Stripped]"
+            }
+        },
+        {
+            "index": 20,
+            "codec_name": "subrip",
+            "disposition": {
+                "default": 0,
+                "forced": 0
+            },
+            "tags": {
+                "language": "spa",
+                "title": "Spanish"
+            }
+        },
+        {
+            "index": 21,
+            "codec_name": "subrip",
+            "disposition": {
+                "default": 0,
+                "forced": 0
+            },
+            "tags": {
+                "language": "spa",
+                "title": "Spanish"
+            }
+        },
+        {
+            "index": 22,
+            "codec_name": "subrip",
+            "disposition": {
+                "default": 0,
+                "forced": 0
+            },
+            "tags": {
+                "language": "spa",
+                "title": "Spanish"
+            }
+        },
+        {
+            "index": 23,
+            "codec_name": "subrip",
+            "disposition": {
+                "default": 0,
+                "forced": 0
+            },
+            "tags": {
+                "language": "spa",
+                "title": "Spanish"
+            }
+        },
+        {
+            "index": 24,
+            "codec_name": "subrip",
+            "disposition": {
+                "default": 0,
+                "forced": 0
+            },
+            "tags": {
+                "language": "fin",
+                "title": "Finnish"
+            }
+        },
+        {
+            "index": 25,
+            "codec_name": "subrip",
+            "disposition": {
+                "default": 0,
+                "forced": 0
+            },
+            "tags": {
+                "language": "fil",
+                "title": "Filipino"
+            }
+        },
+        {
+            "index": 26,
+            "codec_name": "subrip",
+            "disposition": {
+                "default": 0,
+                "forced": 0
+            },
+            "tags": {
+                "language": "fil",
+                "title": "Filipino"
+            }
+        },
+        {
+            "index": 27,
+            "codec_name": "subrip",
+            "disposition": {
+                "default": 0,
+                "forced": 0
+            },
+            "tags": {
+                "language": "fre",
+                "title": "French"
+            }
+        },
+        {
+            "index": 28,
+            "codec_name": "subrip",
+            "disposition": {
+                "default": 0,
+                "forced": 0
+            },
+            "tags": {
+                "language": "fre",
+                "title": "French"
+            }
+        },
+        {
+            "index": 29,
+            "codec_name": "subrip",
+            "disposition": {
+                "default": 0,
+                "forced": 0
+            },
+            "tags": {
+                "language": "heb",
+                "title": "Hebrew"
+            }
+        },
+        {
+            "index": 30,
+            "codec_name": "subrip",
+            "disposition": {
+                "default": 0,
+                "forced": 0
+            },
+            "tags": {
+                "language": "hrv",
+                "title": "Croatian"
+            }
+        },
+        {
+            "index": 31,
+            "codec_name": "subrip",
+            "disposition": {
+                "default": 0,
+                "forced": 0
+            },
+            "tags": {
+                "language": "hun",
+                "title": "Hungarian"
+            }
+        },
+        {
+            "index": 32,
+            "codec_name": "subrip",
+            "disposition": {
+                "default": 0,
+                "forced": 0
+            },
+            "tags": {
+                "language": "hun",
+                "title": "Hungarian"
+            }
+        },
+        {
+            "index": 33,
+            "codec_name": "subrip",
+            "disposition": {
+                "default": 0,
+                "forced": 0
+            },
+            "tags": {
+                "language": "ind",
+                "title": "Indonesian"
+            }
+        },
+        {
+            "index": 34,
+            "codec_name": "subrip",
+            "disposition": {
+                "default": 0,
+                "forced": 0
+            },
+            "tags": {
+                "language": "ind",
+                "title": "Indonesian"
+            }
+        },
+        {
+            "index": 35,
+            "codec_name": "subrip",
+            "disposition": {
+                "default": 0,
+                "forced": 0
+            },
+            "tags": {
+                "language": "ita",
+                "title": "Italian"
+            }
+        },
+        {
+            "index": 36,
+            "codec_name": "subrip",
+            "disposition": {
+                "default": 0,
+                "forced": 0
+            },
+            "tags": {
+                "language": "ita",
+                "title": "Italian"
+            }
+        },
+        {
+            "index": 37,
+            "codec_name": "subrip",
+            "disposition": {
+                "default": 0,
+                "forced": 0
+            },
+            "tags": {
+                "language": "jpn",
+                "title": "Japanese"
+            }
+        },
+        {
+            "index": 38,
+            "codec_name": "subrip",
+            "disposition": {
+                "default": 0,
+                "forced": 0
+            },
+            "tags": {
+                "language": "jpn",
+                "title": "Japanese"
+            }
+        },
+        {
+            "index": 39,
+            "codec_name": "subrip",
+            "disposition": {
+                "default": 0,
+                "forced": 0
+            },
+            "tags": {
+                "language": "may",
+                "title": "Malay (macrolanguage)"
+            }
+        },
+        {
+            "index": 40,
+            "codec_name": "subrip",
+            "disposition": {
+                "default": 0,
+                "forced": 0
+            },
+            "tags": {
+                "language": "nob",
+                "title": "Norwegian Bokmål"
+            }
+        },
+        {
+            "index": 41,
+            "codec_name": "subrip",
+            "disposition": {
+                "default": 0,
+                "forced": 0
+            },
+            "tags": {
+                "language": "dut",
+                "title": "Dutch"
+            }
+        },
+        {
+            "index": 42,
+            "codec_name": "subrip",
+            "disposition": {
+                "default": 0,
+                "forced": 0
+            },
+            "tags": {
+                "language": "pol",
+                "title": "Polish"
+            }
+        },
+        {
+            "index": 43,
+            "codec_name": "subrip",
+            "disposition": {
+                "default": 0,
+                "forced": 0
+            },
+            "tags": {
+                "language": "pol",
+                "title": "Polish"
+            }
+        },
+        {
+            "index": 44,
+            "codec_name": "subrip",
+            "disposition": {
+                "default": 0,
+                "forced": 0
+            },
+            "tags": {
+                "language": "por",
+                "title": "Portuguese"
+            }
+        },
+        {
+            "index": 45,
+            "codec_name": "subrip",
+            "disposition": {
+                "default": 0,
+                "forced": 0
+            },
+            "tags": {
+                "language": "por",
+                "title": "Portuguese"
+            }
+        },
+        {
+            "index": 46,
+            "codec_name": "subrip",
+            "disposition": {
+                "default": 0,
+                "forced": 0
+            },
+            "tags": {
+                "language": "por",
+                "title": "Portuguese"
+            }
+        },
+        {
+            "index": 47,
+            "codec_name": "subrip",
+            "disposition": {
+                "default": 0,
+                "forced": 0
+            },
+            "tags": {
+                "language": "rum",
+                "title": "Romanian"
+            }
+        },
+        {
+            "index": 48,
+            "codec_name": "subrip",
+            "disposition": {
+                "default": 0,
+                "forced": 0
+            },
+            "tags": {
+                "language": "rus",
+                "title": "Russian"
+            }
+        },
+        {
+            "index": 49,
+            "codec_name": "subrip",
+            "disposition": {
+                "default": 0,
+                "forced": 0
+            },
+            "tags": {
+                "language": "swe",
+                "title": "Swedish"
+            }
+        },
+        {
+            "index": 50,
+            "codec_name": "subrip",
+            "disposition": {
+                "default": 0,
+                "forced": 0
+            },
+            "tags": {
+                "language": "tha",
+                "title": "Thai"
+            }
+        },
+        {
+            "index": 51,
+            "codec_name": "subrip",
+            "disposition": {
+                "default": 0,
+                "forced": 0
+            },
+            "tags": {
+                "language": "tha",
+                "title": "Thai"
+            }
+        },
+        {
+            "index": 52,
+            "codec_name": "subrip",
+            "disposition": {
+                "default": 0,
+                "forced": 0
+            },
+            "tags": {
+                "language": "tur",
+                "title": "Turkish"
+            }
+        },
+        {
+            "index": 53,
+            "codec_name": "subrip",
+            "disposition": {
+                "default": 0,
+                "forced": 0
+            },
+            "tags": {
+                "language": "tur",
+                "title": "Turkish"
+            }
+        },
+        {
+            "index": 54,
+            "codec_name": "subrip",
+            "disposition": {
+                "default": 0,
+                "forced": 0
+            },
+            "tags": {
+                "language": "ukr",
+                "title": "Ukrainian"
+            }
+        },
+        {
+            "index": 55,
+            "codec_name": "subrip",
+            "disposition": {
+                "default": 0,
+                "forced": 0
+            },
+            "tags": {
+                "language": "vie",
+                "title": "Vietnamese"
+            }
+        },
+        {
+            "index": 56,
+            "codec_name": "subrip",
+            "disposition": {
+                "default": 0,
+                "forced": 0
+            },
+            "tags": {
+                "language": "chi",
+                "title": "Simplified, Chinese"
+            }
+        },
+        {
+            "index": 57,
+            "codec_name": "subrip",
+            "disposition": {
+                "default": 0,
+                "forced": 0
+            },
+            "tags": {
+                "language": "chi",
+                "title": "Traditional, Chinese"
+            }
+        }
+    ]
+}

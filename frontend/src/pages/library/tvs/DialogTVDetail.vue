@@ -3,9 +3,9 @@
   <span
     role="button"
     tabindex="0"
-    @click.stop="visible = true"
-    @keydown.enter.prevent.stop="visible = true"
-    @keydown.space.prevent.stop="visible = true"
+    @click.stop="openDetail"
+    @keydown.enter.prevent.stop="openDetail"
+    @keydown.space.prevent.stop="openDetail"
   >
     <slot></slot>
   </span>
@@ -55,48 +55,39 @@
                 <div class="csf-drawer-row__title">
                   第 {{ padStart2(item.episode) }} 集
                   <span
-                    v-if="item.embedded_subs?.length"
-                    class="tv-detail__embedded"
-                    :title="item.embedded_subs.map(embeddedSubTitle).join('\n')"
+                    v-for="capsule in subtitleCapsules(item)"
+                    :key="capsule.key"
+                    class="csf-drawer-group__pill"
+                    :class="`csf-drawer-group__pill--${capsule.key}`"
                   >
-                    <q-icon name="closed_caption" size="13px" />
-                    <span class="tv-detail__embedded-text">内封 {{ embeddedLangSummary(item.embedded_subs) }}</span>
+                    {{ capsule.label }}
                   </span>
                 </div>
               </q-item-section>
 
               <q-item-section side class="csf-drawer-row__ops">
                 <div class="csf-drawer-row__actions tv-detail__actions">
+                  <q-btn
+                    flat
+                    dense
+                    class="csf-icon-btn tv-detail__sub-list-btn"
+                    :color="hasAnySub(item) ? 'primary' : 'grey'"
+                    :icon="hasAnySub(item) ? 'subtitles' : 'subtitles_off'"
+                    :label="hasAnySub(item) ? '字幕列表' : '无字幕'"
+                    :disable="!hasAnySub(item)"
+                    :title="hasAnySub(item) ? '已有字幕（点开后可预览内容）' : '无字幕'"
+                    @click.stop="openSubList(item)"
+                  />
+
                   <btn-dialog-search-subtitle size="md" round :path="item.video_f_path" />
 
                   <btn-upload-subtitle :path="item.video_f_path" dense class="csf-icon-btn" />
-
-                  <q-btn
-                    v-if="item.sub_f_path_list.length || item.embedded_subs?.length"
-                    color="primary"
-                    round
-                    flat
-                    dense
-                    class="csf-icon-btn"
-                    icon="closed_caption"
-                    title="已有字幕（点开后可预览内容）"
-                    @click.stop="openSubList(item)"
-                  />
-                  <q-btn
-                    v-else
-                    class="csf-btn-muted csf-icon-btn"
-                    round
-                    flat
-                    dense
-                    icon="closed_caption"
-                    @click.stop
-                    title="没有字幕"
-                  />
 
                   <btn-dialog-preview-video
                     :subtitle-url-list="item.sub_url_list"
                     :video-url="item.video_url"
                     :path="item.video_f_path"
+                    :on-btn-click="openPreview"
                   />
                 </div>
               </q-item-section>
@@ -117,34 +108,50 @@
     :embedded-subs="subListTarget?.embedded_subs ?? []"
     @back="showSubList = false"
     @preview="openSubtitlePreview"
-    @preview-embedded="openEmbeddedPreview(subListTarget?.video_f_path ?? '', $event)"
+    @preview-embedded="openEmbeddedPreview"
     @changed="emit('changed')"
   />
 
-  <dialog-subtitle-text v-model="showSubtitlePreview" :url="previewSubtitleUrl" />
+  <btn-dialog-preview-video
+    v-if="subListTarget"
+    ref="panelPreviewRef"
+    :trigger="false"
+    :subtitle-url-list="subListTarget.sub_url_list"
+    :video-url="subListTarget.video_url"
+    :path="subListTarget.video_f_path"
+    :on-btn-click="openPreview"
+  />
 
-  <dialog-subtitle-text v-model="showEmbeddedPreview" :content="embeddedPreviewContent" :name="embeddedPreviewName" />
+  <dialog-subtitle-text v-model="showSubtitlePreview" :url="previewSubtitleUrl" />
 </template>
 
 <script setup>
 import { computed, ref, watch } from 'vue';
-import LibraryApi from 'src/api/LibraryApi';
-import { SystemMessage } from 'src/utils/message';
 import BtnUploadSubtitle from 'pages/library/BtnUploadSubtitle';
 import BtnDialogPreviewVideo from 'pages/library/BtnDialogPreviewVideo';
 import BtnDialogSearchSubtitle from 'pages/library/BtnDialogSearchSubtitle';
 import BtnUploadMultipleForTv from 'pages/library/tvs/BtnUploadMultipleForTv';
-import { embeddedLangSummary, embeddedSubName, embeddedSubTitle } from 'src/utils/subtitle';
+import { hasAnySubtitleFlag, subtitleCapsules } from 'src/utils/subtitle';
 import PanelSubtitleList from 'pages/library/PanelSubtitleList';
 import DialogSubtitleText from 'pages/library/DialogSubtitleText';
 
 const props = defineProps({
   data: Object,
+  disabled: Boolean,
 });
 
 const emit = defineEmits(['changed']);
 
 const visible = ref(false);
+
+const openDetail = () => {
+  if (props.disabled) {
+    return;
+  }
+  visible.value = true;
+};
+
+const hasAnySub = (item) => hasAnySubtitleFlag(item);
 const tab = ref(null);
 
 const showSubList = ref(false);
@@ -155,6 +162,12 @@ const subListTarget = computed(
   () => props.data?.one_video_info?.find((e) => e.video_f_path === subListTargetPath.value) ?? null
 );
 
+// 打开预览前让父组件重拉剧集数据，字幕变更后列表能跟上
+const openPreview = (show) => {
+  emit('changed');
+  show(true);
+};
+
 const openSubList = (item) => {
   subListTargetPath.value = item.video_f_path;
   showSubList.value = true;
@@ -163,27 +176,17 @@ const openSubList = (item) => {
 const showSubtitlePreview = ref(false);
 const previewSubtitleUrl = ref('');
 
-const showEmbeddedPreview = ref(false);
-const embeddedPreviewContent = ref('');
-const embeddedPreviewName = ref('');
-
 const openSubtitlePreview = (url) => {
   previewSubtitleUrl.value = url;
   showSubtitlePreview.value = true;
 };
 
-const openEmbeddedPreview = async (videoFPath, sub) => {
-  const [res, err] = await LibraryApi.getEmbeddedSubContent({
-    video_f_path: videoFPath,
-    stream_index: sub.index,
+// 内封轨直接进视频预览并选中对应轨道，不再导出字幕文本
+const panelPreviewRef = ref(null);
+const openEmbeddedPreview = (sub) => {
+  panelPreviewRef.value?.open({
+    trackHint: { id: sub.index, label: sub.title, language: sub.language },
   });
-  if (err !== null) {
-    SystemMessage.error(err.message);
-    return;
-  }
-  embeddedPreviewContent.value = res.content;
-  embeddedPreviewName.value = embeddedSubName(sub);
-  showEmbeddedPreview.value = true;
 };
 
 const categoryVideos = computed(() => {
@@ -258,6 +261,16 @@ const padStart2 = (num) => {
 .tv-detail__actions {
   flex-wrap: wrap;
   justify-content: flex-end;
+}
+
+/* 「字幕列表」带文字按钮：沿用 .csf-icon-btn 的高度和图标尺寸，只把圆形放宽成胶囊 */
+.csf-drawer .tv-detail__sub-list-btn {
+  width: auto;
+  min-width: 0;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
 }
 
 /* 剧集标题后面跟着胶囊，用 flex 让两者垂直居中并排 */

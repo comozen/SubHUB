@@ -3,7 +3,9 @@
     <div class="csf-field-row csf-field-row--toggle">
       <div class="csf-field-row__label">
         <div class="csf-field-row__title">自动转换字幕文件编码</div>
-        <div class="csf-field-row__hint">自动转换到目标编码。如果不是特殊情况，不建议开启，仅对新下载字幕生效。</div>
+        <div class="csf-field-row__hint">
+          自动转换到目标编码。如果不是特殊情况，不建议开启，仅对手动上传的字幕生效。
+        </div>
       </div>
       <div class="csf-field-row__control csf-field-row__control--inline">
         <q-toggle v-model="form.auto_change_sub_encode.enable" />
@@ -24,7 +26,7 @@
             <div class="encode-settings__header">
               <div>
                 <div class="csf-field-row__title">简繁字幕互转</div>
-                <div class="csf-field-row__hint">仅在转码目标为 UTF-8 时生效，作为下载后附加处理。</div>
+                <div class="csf-field-row__hint">仅在转码目标为 UTF-8 时生效，作为上传后的附加处理。</div>
               </div>
               <q-toggle :disable="!isChsChtChangerEnable" v-model="form.chs_cht_changer.enable" />
             </div>

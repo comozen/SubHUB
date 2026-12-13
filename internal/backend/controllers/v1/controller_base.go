@@ -3,8 +3,8 @@ package v1
 import (
 	"net/http"
 
+	"github.com/comozen/SubHUB/internal/backend/automation"
 	"github.com/comozen/SubHUB/pkg/downloader"
-	"github.com/comozen/SubHUB/pkg/hls_center"
 	"github.com/comozen/SubHUB/pkg/lock"
 	"github.com/comozen/SubHUB/pkg/logic/file_downloader"
 	"github.com/comozen/SubHUB/pkg/types/backend"
@@ -19,7 +19,7 @@ type ControllerBase struct {
 	downloader                          *downloader.Downloader
 	pathUrlMap                          map[string]string
 	videoListHelper                     *video_list_helper.VideoListHelper
-	hslCenter                           *hls_center.Center
+	pipeline                            *automation.Pipeline
 	videoScanAndRefreshHelperIsRunning  bool
 	videoScanAndRefreshHelperLocker     lock.Lock
 	videoScanAndRefreshHelperErrMessage string
@@ -37,10 +37,11 @@ func NewControllerBase(
 		downloader:                      downloader,
 		pathUrlMap:                      make(map[string]string),
 		videoListHelper:                 downloader.VideoListHelper,
-		hslCenter:                       hls_center.NewCenter(fileDownloader.Log),
 		videoScanAndRefreshHelperLocker: lock.NewLock(),
 		restartSignal:                   restartSignal,
 	}
+
+	cb.initPipeline()
 
 	return cb
 }

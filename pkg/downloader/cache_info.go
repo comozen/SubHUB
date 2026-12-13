@@ -297,6 +297,90 @@ func (d *Downloader) GetMovieInfoAndSeasonInfoV2() ([]backend2.MovieInfoV2, []ba
 	return movieInfos, seasonInfos, nil
 }
 
+// readMainListFiles 不加锁读取主列表缓存文件，调用方需自行持有 cacheLocker
+func (d *Downloader) readMainListFiles() ([]backend2.MovieInfoV2, []backend2.SeasonInfoV2, error) {
+
+	cacheCenterFolder, err := pkg.GetRootCacheCenterFolder()
+	if err != nil {
+		return nil, nil, err
+	}
+
+	movieInfos := make([]backend2.MovieInfoV2, 0)
+	seasonInfos := make([]backend2.SeasonInfoV2, 0)
+
+	movieInfosFileName := filepath.Join(cacheCenterFolder, "movie_main_list.json")
+	seasonInfosFileName := filepath.Join(cacheCenterFolder, "season_main_list.json")
+
+	if pkg.IsFile(movieInfosFileName) == true {
+		if err = strcut_json.ToStruct(movieInfosFileName, &movieInfos); err != nil {
+			return nil, nil, err
+		}
+	}
+	if pkg.IsFile(seasonInfosFileName) == true {
+		if err = strcut_json.ToStruct(seasonInfosFileName, &seasonInfos); err != nil {
+			return nil, nil, err
+		}
+	}
+
+	return movieInfos, seasonInfos, nil
+}
+
+// AppendMovieToMainList 增量追加一部电影到主列表缓存，已存在则跳过；返回是否真的追加了
+func (d *Downloader) AppendMovieToMainList(info backend2.MovieInfoV2) (bool, error) {
+
+	d.cacheLocker.Lock()
+	defer d.cacheLocker.Unlock()
+
+	movieInfos, _, err := d.readMainListFiles()
+	if err != nil {
+		return false, err
+	}
+	for _, one := range movieInfos {
+		if one.VideoFPath == info.VideoFPath {
+			return false, nil
+		}
+	}
+	movieInfos = append(movieInfos, info)
+
+	cacheCenterFolder, err := pkg.GetRootCacheCenterFolder()
+	if err != nil {
+		return false, err
+	}
+	if err = strcut_json.ToFile(filepath.Join(cacheCenterFolder, "movie_main_list.json"), movieInfos); err != nil {
+		return false, err
+	}
+
+	return true, nil
+}
+
+// AppendSeriesToMainList 增量追加一部剧集根目录到主列表缓存，已存在则跳过；返回是否真的追加了
+func (d *Downloader) AppendSeriesToMainList(info backend2.SeasonInfoV2) (bool, error) {
+
+	d.cacheLocker.Lock()
+	defer d.cacheLocker.Unlock()
+
+	_, seasonInfos, err := d.readMainListFiles()
+	if err != nil {
+		return false, err
+	}
+	for _, one := range seasonInfos {
+		if one.RootDirPath == info.RootDirPath {
+			return false, nil
+		}
+	}
+	seasonInfos = append(seasonInfos, info)
+
+	cacheCenterFolder, err := pkg.GetRootCacheCenterFolder()
+	if err != nil {
+		return false, err
+	}
+	if err = strcut_json.ToFile(filepath.Join(cacheCenterFolder, "season_main_list.json"), seasonInfos); err != nil {
+		return false, err
+	}
+
+	return true, nil
+}
+
 type MovieInfo struct {
 	Name                     string   `json:"name"`
 	DirRootUrl               string   `json:"dir_root_url"`

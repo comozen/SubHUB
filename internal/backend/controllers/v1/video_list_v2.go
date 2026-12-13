@@ -13,6 +13,7 @@ import (
 	"github.com/comozen/SubHUB/pkg/settings"
 
 	"github.com/comozen/SubHUB/pkg/ffmpeg_helper"
+	"github.com/comozen/SubHUB/pkg/language"
 	"github.com/comozen/SubHUB/pkg/sub_helper"
 	"github.com/comozen/SubHUB/pkg/video_list_helper"
 
@@ -59,36 +60,40 @@ func (cb *ControllerBase) RefreshMainList(c *gin.Context) {
 			cb.log.Infoln("------------------------------------")
 		}()
 
-		var err2 error
 		cb.videoScanAndRefreshHelperErrMessage = ""
-		var mainList *backend2.NormalScanVideoResult
-		mainList, err2 = cb.videoListHelper.RefreshMainList()
-		if err2 != nil {
+		if err2 := cb.rebuildMediaIndex(); err2 != nil {
 			cb.log.Errorln("RefreshMainList", err2)
 			cb.videoScanAndRefreshHelperErrMessage = err2.Error()
-			return
-		}
-		err2 = cb.downloader.SetMovieAndSeasonInfoV2(mainList)
-		if err2 != nil {
-			cb.log.Errorln("SetMovieAndSeasonInfoV2", err2)
-			cb.videoScanAndRefreshHelperErrMessage = err2.Error()
-			return
-		}
-		// 手动刷新媒体库时字幕信息缓存一并作废，下次打开媒体库重新扫盘和 ffprobe
-		cb.videoListHelper.ClearSubInfoCache()
-
-		msSettings := settings.Get().MediaServerSettings
-		if msSettings != nil && msSettings.Enable == true {
-			helper := mediaServerHelper.NewMediaServerHelper(cb.fileDownloader.MediaInfoDealers)
-			if err3 := helper.RebuildItemIDCache(msSettings); err3 != nil {
-				cb.log.Errorln("RefreshMainList.RebuildItemIDCache", err3)
-			}
 		}
 	}()
 
 	c.JSON(http.StatusOK, backend2.ReplyRefreshVideoList{
 		Status: "running"})
 	return
+}
+
+// rebuildMediaIndex 重扫一级目录、写回主列表缓存，并重建媒体服务器 item id 缓存
+func (cb *ControllerBase) rebuildMediaIndex() error {
+
+	mainList, err := cb.videoListHelper.RefreshMainList()
+	if err != nil {
+		return err
+	}
+	if err = cb.downloader.SetMovieAndSeasonInfoV2(mainList); err != nil {
+		return err
+	}
+	// 字幕信息缓存一并作废，下次打开媒体库重新扫盘和 ffprobe
+	cb.videoListHelper.ClearSubInfoCache()
+
+	msSettings := settings.Get().MediaServerSettings
+	if msSettings != nil && msSettings.Enable == true {
+		helper := mediaServerHelper.NewMediaServerHelper(cb.fileDownloader.MediaInfoDealers)
+		if err = helper.RebuildItemIDCache(msSettings); err != nil {
+			cb.log.Errorln("rebuildMediaIndex.RebuildItemIDCache", err)
+		}
+	}
+
+	return nil
 }
 
 // VideoMainList 获取电影和连续剧的基础结构
@@ -206,10 +211,14 @@ func (cb *ControllerBase) OneMovieSubs(c *gin.Context) {
 	}
 
 	subFPathList := cacheEntry.SubFPathList
+	hasExternalChinese, hasEmbeddedChinese, hasDanmaku := subtitleFlags(subFPathList, cacheEntry.EmbeddedSubs)
 	movieSubsInfo := backend2.MovieSubsInfo{
-		SubUrlList:   make([]string, 0),
-		SubFPathList: append(make([]string, 0), subFPathList...),
-		EmbeddedSubs: cacheEntry.EmbeddedSubs,
+		SubUrlList:         make([]string, 0),
+		SubFPathList:       append(make([]string, 0), subFPathList...),
+		EmbeddedSubs:       fillEmbeddedSubLanguages(cacheEntry.EmbeddedSubs),
+		HasExternalChinese: hasExternalChinese,
+		HasEmbeddedChinese: hasEmbeddedChinese,
+		HasDanmaku:         hasDanmaku,
 	}
 	if found == false {
 		cb.log.Warningln(fmt.Sprintf("OneMovieSubs.GetPathUrlMap can not find url for path %s", movieInfo.MainRootDirFPath))
@@ -256,6 +265,13 @@ func (cb *ControllerBase) OneSeriesSubs(c *gin.Context) {
 		cb.videoListHelper.PutSeriesSubCache(seriesInfo.RootDirPath, seasonInfo)
 	}
 
+	for i := range seasonInfo.OneVideoInfos {
+		videoInfo := &seasonInfo.OneVideoInfos[i]
+		videoInfo.EmbeddedSubs = fillEmbeddedSubLanguages(videoInfo.EmbeddedSubs)
+		videoInfo.HasExternalChinese, videoInfo.HasEmbeddedChinese, videoInfo.HasDanmaku =
+			subtitleFlags(videoInfo.SubFPathList, videoInfo.EmbeddedSubs)
+	}
+
 	if found == false {
 		cb.log.Warningln(fmt.Sprintf("OneSeriesSubs.GetPathUrlMap can not find url for path %s", seriesInfo.MainRootDirFPath))
 		c.JSON(http.StatusOK, seasonInfo)
@@ -275,30 +291,6 @@ func (cb *ControllerBase) OneSeriesSubs(c *gin.Context) {
 	c.JSON(http.StatusOK, seasonInfo)
 }
 
-// EmbeddedSubContent 把视频内封字幕的某条字幕轨导出为文本，供前端预览
-func (cb *ControllerBase) EmbeddedSubContent(c *gin.Context) {
-
-	var err error
-	defer func() {
-		cb.ErrorProcess(c, "EmbeddedSubContent", err)
-	}()
-
-	req := backend2.ReqEmbeddedSubContent{}
-	err = c.ShouldBindJSON(&req)
-	if err != nil {
-		return
-	}
-
-	var content string
-	content, err = ffmpeg_helper.ExportEmbeddedSubContent(req.VideoFPath, req.StreamIndex)
-	if err != nil {
-		cb.log.Errorln("EmbeddedSubContent.ExportEmbeddedSubContent", req.VideoFPath, req.StreamIndex, err)
-		return
-	}
-
-	c.JSON(http.StatusOK, backend2.ReplyEmbeddedSubContent{Content: content})
-}
-
 // probeEmbeddedSubs 探测失败时降级为空列表，不影响字幕列表本身
 func (cb *ControllerBase) probeEmbeddedSubs(videoFPath string) []backend2.EmbeddedSubInfo {
 
@@ -311,15 +303,56 @@ func (cb *ControllerBase) probeEmbeddedSubs(videoFPath string) []backend2.Embedd
 	out := make([]backend2.EmbeddedSubInfo, 0, len(subs))
 	for _, sub := range subs {
 		out = append(out, backend2.EmbeddedSubInfo{
-			Index:     sub.Index,
-			Codec:     sub.Codec,
-			Language:  sub.Language,
-			Title:     sub.Title,
-			IsDefault: sub.IsDefault,
-			IsForced:  sub.IsForced,
+			Index:        sub.Index,
+			Codec:        sub.Codec,
+			Language:     sub.Language,
+			LanguageName: language.LookupLanguageTag(sub.Language).Native,
+			Title:        sub.Title,
+			IsDefault:    sub.IsDefault,
+			IsForced:     sub.IsForced,
 		})
 	}
 
+	return out
+}
+
+// subtitleFlags 界面胶囊用的字幕状态，判定口径与翻译选源共用：
+// 外挂中字排除弹幕，内封中字看语言标签和标题
+func subtitleFlags(subFPathList []string, embeddedSubs []backend2.EmbeddedSubInfo) (hasExternalChinese, hasEmbeddedChinese, hasDanmaku bool) {
+
+	for _, subFPath := range subFPathList {
+		if sub_helper.IsDanmakuSub(subFPath) {
+			hasDanmaku = true
+			continue
+		}
+		if isChineseSubFileName(subFPath) {
+			hasExternalChinese = true
+		}
+	}
+
+	for _, sub := range embeddedSubs {
+		if isChineseSubTrackInfo(sub.Language, sub.Title) {
+			hasEmbeddedChinese = true
+			break
+		}
+	}
+
+	return
+}
+
+// fillEmbeddedSubLanguages 按当前语言库重算展示名，只查表不重新探测，
+// 缓存里的旧条目（包括之前存的其它语言名）也会被纠正
+func fillEmbeddedSubLanguages(subs []backend2.EmbeddedSubInfo) []backend2.EmbeddedSubInfo {
+
+	if len(subs) == 0 {
+		return subs
+	}
+
+	out := make([]backend2.EmbeddedSubInfo, len(subs))
+	copy(out, subs)
+	for i := range out {
+		out[i].LanguageName = language.LookupLanguageTag(out[i].Language).Native
+	}
 	return out
 }
 

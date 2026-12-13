@@ -1,5 +1,6 @@
 <template>
   <q-btn
+    v-if="trigger"
     color="primary"
     icon="smart_display"
     flat
@@ -130,6 +131,11 @@ const props = defineProps({
   path: String,
   videoUrl: String,
   onBtnClick: Function,
+  // 由外部直接 open() 时隐藏自带的预览按钮
+  trigger: {
+    type: Boolean,
+    default: true,
+  },
   subtitleUrlList: {
     type: Array,
     default: () => [],
@@ -152,6 +158,8 @@ const subLoadError = ref('');
 const cues = ref([]);
 const activeTexts = ref([]);
 const subFontSize = ref(Number(LocalStorage.getItem('previewSubFontSize')) || 28);
+// 外部打开时指定要选中的内嵌轨（id 是容器流索引，label/language 用于兜底匹配）
+const pendingTrackHint = ref(null);
 
 let lastKnownTime = 0;
 let fullscreenRestoreUntil = 0;
@@ -251,18 +259,6 @@ const loadSubtitle = async (url) => {
   updateActiveTexts();
 };
 
-// 播放器自带的内嵌字幕轨只在底层 player 上能读写（元素层只暴露外挂字幕的语言接口），
-// 默认关掉它，字幕统一走头部这个选择器，避免和我们的叠加层同时出字
-const syncMoviSubtitleTracks = () => {
-  const player = moviEl.value?.player;
-  const tracks = player?.getSubtitleTracks?.() ?? [];
-  moviSubTracks.value = tracks;
-
-  if (selectedMoviTrackId.value === null && tracks.length > 0) {
-    player?.selectSubtitleTrack?.(null);
-  }
-};
-
 const applySubtitleSelection = (value) => {
   const player = moviEl.value?.player;
 
@@ -280,7 +276,52 @@ const applySubtitleSelection = (value) => {
   loadSubtitle(value);
 };
 
-const handleBtnClick = () => {
+// 播放器自带的内嵌字幕轨只在底层 player 上能读写（元素层只暴露外挂字幕的语言接口），
+// 默认关掉它，字幕统一走头部这个选择器，避免和我们的叠加层同时出字
+const findPendingTrack = (tracks) => {
+  const hint = pendingTrackHint.value;
+  if (!hint) {
+    return null;
+  }
+  if (typeof hint.id === 'number') {
+    const byId = tracks.find((track) => track.id === hint.id);
+    if (byId) {
+      return byId;
+    }
+  }
+  if (hint.label) {
+    const byLabel = tracks.find((track) => track.label === hint.label);
+    if (byLabel) {
+      return byLabel;
+    }
+  }
+  if (hint.language) {
+    return tracks.find((track) => track.language === hint.language) ?? null;
+  }
+  return null;
+};
+
+const syncMoviSubtitleTracks = () => {
+  const player = moviEl.value?.player;
+  const tracks = player?.getSubtitleTracks?.() ?? [];
+  moviSubTracks.value = tracks;
+
+  // 外部指定了要预览的内嵌轨：轨道列表可能在 ready 之后才齐，齐了就自动选中
+  if (pendingTrackHint.value) {
+    const track = findPendingTrack(tracks);
+    if (track) {
+      pendingTrackHint.value = null;
+      applySubtitleSelection(`movi:${track.id}`);
+      return;
+    }
+  }
+
+  if (selectedMoviTrackId.value === null && tracks.length > 0) {
+    player?.selectSubtitleTrack?.(null);
+  }
+};
+
+const showDialog = () => {
   if (props.onBtnClick) {
     props.onBtnClick((flag) => {
       if (flag) {
@@ -291,6 +332,19 @@ const handleBtnClick = () => {
     visible.value = true;
   }
 };
+
+// 供字幕列表的内封轨直接打开：不导出，播放器里选中对应的内嵌轨
+const open = (options = {}) => {
+  pendingTrackHint.value = options.trackHint ?? null;
+  showDialog();
+};
+
+const handleBtnClick = () => {
+  pendingTrackHint.value = null;
+  showDialog();
+};
+
+defineExpose({ open });
 
 const stepSubFontSize = (step) => {
   const index = Math.max(SUB_FONT_SIZES.indexOf(subFontSize.value), 0);
@@ -336,6 +390,7 @@ const handleMoviError = (detail) => {
 // 关闭时立刻中止视频请求：只销毁播放器不保证马上断掉已经发出的 Range 请求，
 // 残留连接会占着同域并发连接数，让其它接口请求排队
 const stopPlayback = () => {
+  pendingTrackHint.value = null;
   const el = moviEl.value;
   moviEl.value = null;
   if (!el) {

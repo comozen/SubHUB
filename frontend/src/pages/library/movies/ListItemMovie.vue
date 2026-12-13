@@ -11,9 +11,15 @@
         fit="cover"
       />
 
-      <div v-if="embeddedSubs.length > 0" class="movie-card__embedded" :title="embeddedTitle">
-        <q-icon name="closed_caption" size="13px" />
-        <span class="movie-card__embedded-text">内封 {{ embeddedSubs.length }}</span>
+      <div v-if="capsules.length > 0" class="movie-card__capsules">
+        <span
+          v-for="capsule in capsules"
+          :key="capsule.key"
+          class="csf-drawer-group__pill"
+          :class="`csf-drawer-group__pill--${capsule.key}`"
+        >
+          {{ capsule.label }}
+        </span>
       </div>
     </div>
 
@@ -23,25 +29,27 @@
       <div class="movie-card__meta">
         <div
           class="movie-card__status"
-          :class="{ 'has-subtitle': hasSubtitle, 'is-clickable': statusClickable }"
-          :role="statusClickable ? 'button' : undefined"
-          :tabindex="statusClickable ? 0 : undefined"
-          :title="statusTitle"
+          :class="{ 'has-subtitle': canOpenSubList, 'is-clickable': canOpenSubList }"
+          :role="canOpenSubList ? 'button' : undefined"
+          :tabindex="canOpenSubList ? 0 : undefined"
+          :title="canOpenSubList ? '点击查看字幕列表' : '无字幕'"
           @click="openSubList"
           @keydown.enter.prevent="openSubList"
           @keydown.space.prevent="openSubList"
         >
-          <q-icon :name="hasSubtitle ? 'subtitles' : 'subtitles_off'" size="16px" />
-          <span>{{ hasSubtitle ? '已匹配字幕' : '待补字幕' }}</span>
+          <q-icon :name="canOpenSubList ? 'subtitles' : 'subtitles_off'" size="16px" />
+          <span>{{ canOpenSubList ? '字幕列表' : '无字幕' }}</span>
         </div>
 
         <div class="movie-card__meta-actions">
           <btn-dialog-search-subtitle :path="props.data.video_f_path" is-movie />
 
           <btn-dialog-preview-video
+            ref="previewRef"
             :subtitle-url-list="detialInfo?.sub_url_list"
             :video-url="detialInfo?.video_url"
             :path="data.video_f_path"
+            :on-btn-click="openPreview"
           />
         </div>
       </div>
@@ -64,22 +72,19 @@
     />
 
     <dialog-subtitle-text v-model="showSubtitlePreview" :url="previewSubtitleUrl" />
-
-    <dialog-subtitle-text v-model="showEmbeddedPreview" :content="embeddedPreviewContent" :name="embeddedPreviewName" />
   </q-card>
 </template>
 
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue';
 import LibraryApi from 'src/api/LibraryApi';
-import { SystemMessage } from 'src/utils/message';
 import { getUrl, subtitleUploadList } from 'pages/library/use-library';
 import BtnUploadSubtitle from 'pages/library/BtnUploadSubtitle';
 import BtnDialogPreviewVideo from 'pages/library/BtnDialogPreviewVideo';
 import BtnDialogSearchSubtitle from 'pages/library/BtnDialogSearchSubtitle';
 import DialogSubtitleText from 'pages/library/DialogSubtitleText';
 import PanelSubtitleList from 'pages/library/PanelSubtitleList';
-import { hasNonDanmakuSub, embeddedSubName, embeddedSubTitle } from 'src/utils/subtitle';
+import { hasAnySubtitleFlag, subtitleCapsules } from 'src/utils/subtitle';
 
 const props = defineProps({
   data: Object,
@@ -110,25 +115,20 @@ const getDetailInfo = async () => {
   detialInfo.value = res;
 };
 
-const hasSubtitle = computed(() => hasNonDanmakuSub(detialInfo.value?.sub_url_list));
-const hasAnySubtitle = computed(() => (detialInfo.value?.sub_url_list?.length ?? 0) > 0);
+// 打开预览前先拉一次字幕，避免翻译或生成后列表还是旧的
+const openPreview = async (show) => {
+  await getDetailInfo();
+  show(true);
+};
+
 const embeddedSubs = computed(() => detialInfo.value?.embedded_subs ?? []);
-const statusClickable = computed(() => hasAnySubtitle.value || embeddedSubs.value.length > 0);
-const embeddedTitle = computed(() => embeddedSubs.value.map(embeddedSubTitle).join('\n'));
-const statusTitle = computed(() => {
-  if (hasSubtitle.value) {
-    return '点击查看已有字幕';
-  }
-  if (hasAnySubtitle.value) {
-    return '仅有弹幕，点击查看';
-  }
-  return embeddedSubs.value.length > 0 ? '只有内封字幕，点击查看' : '没有字幕';
-});
+const capsules = computed(() => subtitleCapsules(detialInfo.value ?? {}));
+const canOpenSubList = computed(() => hasAnySubtitleFlag(detialInfo.value ?? {}) || embeddedSubs.value.length > 0);
 
 const showSubList = ref(false);
 
 const openSubList = () => {
-  if (hasAnySubtitle.value === false && embeddedSubs.value.length === 0) {
+  if (!canOpenSubList.value) {
     return;
   }
   showSubList.value = true;
@@ -137,27 +137,17 @@ const openSubList = () => {
 const showSubtitlePreview = ref(false);
 const previewSubtitleUrl = ref('');
 
-const showEmbeddedPreview = ref(false);
-const embeddedPreviewContent = ref('');
-const embeddedPreviewName = ref('');
-
 const openSubtitlePreview = (url) => {
   previewSubtitleUrl.value = url;
   showSubtitlePreview.value = true;
 };
 
-const openEmbeddedPreview = async (sub) => {
-  const [res, err] = await LibraryApi.getEmbeddedSubContent({
-    video_f_path: props.data.video_f_path,
-    stream_index: sub.index,
+// 内封轨直接进视频预览并选中对应轨道，不再导出字幕文本
+const previewRef = ref(null);
+const openEmbeddedPreview = (sub) => {
+  previewRef.value?.open({
+    trackHint: { id: sub.index, label: sub.title, language: sub.language },
   });
-  if (err !== null) {
-    SystemMessage.error(err.message);
-    return;
-  }
-  embeddedPreviewContent.value = res.content;
-  embeddedPreviewName.value = embeddedSubName(sub);
-  showEmbeddedPreview.value = true;
 };
 
 watch(subtitleUploadList, (val, oldVal) => {
@@ -206,6 +196,18 @@ onMounted(() => {
   background: linear-gradient(180deg, var(--csf-bg-muted) 0%, var(--csf-bg-sunken) 100%);
 }
 
+/* 封面左下角的字幕状态胶囊，垂直堆叠 */
+.movie-card__capsules {
+  position: absolute;
+  left: 16px;
+  bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  pointer-events: none;
+}
+
 .movie-card__body {
   display: flex;
   flex-direction: column;
@@ -251,11 +253,11 @@ onMounted(() => {
 /* 有字幕时胶囊本身就是入口：点击弹出字幕列表 */
 .movie-card__status.is-clickable {
   cursor: pointer;
-  transition: box-shadow 0.2s ease;
+  transition: background-color 0.2s ease;
 }
 
 .movie-card__status.is-clickable:hover {
-  box-shadow: var(--csf-shadow-focus-ring);
+  background: var(--csf-success-chip-hover);
 }
 
 /* 键盘聚焦和悬停同一套描边反馈 */

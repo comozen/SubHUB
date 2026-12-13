@@ -1,9 +1,7 @@
 package manual_upload_sub_2_local
 
 import (
-	"strings"
 	"testing"
-	"time"
 
 	"github.com/comozen/SubHUB/pkg/log_helper"
 	"github.com/comozen/SubHUB/pkg/save_sub_helper"
@@ -21,33 +19,4 @@ func TestNewManualUploadSub2Local(t *testing.T) {
 	if got.subParserHub == nil {
 		t.Fatal("NewManualUploadSub2Local() did not initialize subParserHub")
 	}
-}
-
-func TestFixTimelineOnlyJobStoresFailureResult(t *testing.T) {
-	log := log_helper.GetLogger4Tester()
-	saveSubHelper := save_sub_helper.NewSaveSubHelper(log, normal.NewFormatter(log), nil)
-	queue := NewManualUploadSub2Local(log, saveSubHelper, nil, nil)
-
-	job := &Job{
-		VideoFPath: "video.mkv",
-		SubFPath:   "subtitle.srt",
-		Mode:       "fix_timeline_only",
-	}
-
-	queue.Add(job)
-
-	deadline := time.Now().Add(5 * time.Second)
-	for time.Now().Before(deadline) {
-		result := queue.JobResult(job)
-		if result == "" {
-			time.Sleep(50 * time.Millisecond)
-			continue
-		}
-		if !strings.Contains(result, "timeline fixer helper is nil") {
-			t.Fatalf("unexpected job result: %s", result)
-		}
-		return
-	}
-
-	t.Fatal("timed out waiting for manual upload queue result")
 }

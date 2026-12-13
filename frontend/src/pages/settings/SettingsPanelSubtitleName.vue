@@ -26,52 +26,6 @@
         </q-banner>
       </div>
     </div>
-
-    <div class="csf-field-row csf-field-row--toggle">
-      <div class="csf-field-row__label">
-        <div class="csf-field-row__title">自动校正字幕时间轴</div>
-      </div>
-      <div class="csf-field-row__control csf-field-row__control--inline">
-        <q-toggle v-model="form.fix_time_line" />
-      </div>
-
-      <div v-if="form.fix_time_line" class="csf-field-row__extra">
-        <div class="csf-field-sub">
-          <div class="timeline-settings__row">
-            <div class="csf-field-row__label">
-              <div class="csf-field-row__title">时间轴最大偏移</div>
-            </div>
-            <div class="csf-field-row__control">
-              <q-input
-                v-model.number="formModel.timeline_fixer_settings.max_offset_time"
-                type="number"
-                standout
-                dense
-                suffix="秒"
-                :rules="timelineMaxOffsetRules"
-              />
-            </div>
-          </div>
-
-          <div class="timeline-settings__row">
-            <div class="csf-field-row__label">
-              <div class="csf-field-row__title">时间轴最小偏移</div>
-            </div>
-            <div class="csf-field-row__control">
-              <q-input
-                v-model.number="formModel.timeline_fixer_settings.min_offset"
-                type="number"
-                standout
-                dense
-                suffix="秒"
-                step="0.1"
-                :rules="timelineMinOffsetRules"
-              />
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
   </div>
 </template>
 
@@ -90,18 +44,6 @@ const subNameFormatDescMap = {
   [SUB_NAME_FORMAT_EMBY]: 'AAA.chinese(简英,subhd).ass or AAA.chinese(简英,xunlei).default.ass。',
   [SUB_NAME_VIDEO]: '无语言描述后缀，AAA.ass or AAA.srt',
 };
-
-const timelineMaxOffsetRules = [
-  (val) => Number.isFinite(val) || '请输入数字',
-  (val) => val >= 1 || '不能小于 1',
-  (val) => val <= 700 || '不能大于 700',
-];
-
-const timelineMinOffsetRules = [
-  (val) => Number.isFinite(val) || '请输入数字',
-  (val) => val > 0 || '必须大于 0',
-  (val) => val <= 1 || '不能大于 1',
-];
 
 const { advanced_settings: form } = toRefs(formModel);
 </script>
@@ -132,6 +74,7 @@ const { advanced_settings: form } = toRefs(formModel);
 
 .name-format-row__radio {
   display: flex;
+  align-items: center;
   justify-content: center;
 }
 
@@ -152,21 +95,5 @@ const { advanced_settings: form } = toRefs(formModel);
   line-height: 1.5;
   color: var(--csf-text-muted);
   word-break: break-all;
-}
-
-/* 时间轴偏移：父级开关的子项，标签列沿用外层行的定宽 */
-.timeline-settings__row {
-  display: grid;
-  grid-template-columns: var(--csf-field-label-width) minmax(0, 1fr);
-  align-items: center;
-  gap: var(--csf-field-gap);
-  min-width: 0;
-}
-
-@media (max-width: 768px) {
-  .timeline-settings__row {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--csf-space-3);
-  }
 }
 </style>

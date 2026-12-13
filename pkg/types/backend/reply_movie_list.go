@@ -17,8 +17,11 @@ type MovieInfoV2 struct {
 }
 
 type MovieSubsInfo struct {
-	SubUrlList   []string          `json:"sub_url_list"`
-	SubFPathList []string          `json:"sub_f_path_list"`
-	VideoUrl     string            `json:"video_url"`
-	EmbeddedSubs []EmbeddedSubInfo `json:"embedded_subs"`
+	SubUrlList         []string          `json:"sub_url_list"`
+	SubFPathList       []string          `json:"sub_f_path_list"`
+	VideoUrl           string            `json:"video_url"`
+	EmbeddedSubs       []EmbeddedSubInfo `json:"embedded_subs"`
+	HasExternalChinese bool              `json:"has_external_chinese"`
+	HasEmbeddedChinese bool              `json:"has_embedded_chinese"`
+	HasDanmaku         bool              `json:"has_danmaku"`
 }

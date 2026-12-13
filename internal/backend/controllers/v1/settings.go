@@ -64,6 +64,9 @@ func (cb *ControllerBase) SettingsHandler(c *gin.Context) {
 			if err != nil {
 				return
 			}
+			cb.log.Infoln("SettingsHandler saved, need_restart:", needRestart,
+				"api_key_enabled:", settings.Get().ExperimentalFunction.ApiKeySettings.Enabled,
+				"client:", c.ClientIP())
 			c.JSON(http.StatusOK, backend.ReplyCommon{Message: "Settings Save Success"})
 			if needRestart {
 				// 仅当路由层依赖的设置变更时才重启 HTTP server

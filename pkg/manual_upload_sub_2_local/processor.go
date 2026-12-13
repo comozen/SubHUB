@@ -1,6 +1,7 @@
 package manual_upload_sub_2_local
 
 import (
+	"path/filepath"
 	"sync"
 
 	"github.com/pkg/errors"
@@ -32,7 +33,6 @@ type ManualUploadSub2Local struct {
 	subNameFormatter subCommon.FormatterName              // 从 inSubFormatter 推断出来
 	processQueue     *llq.Queue
 	jobSet           *hashset.Set
-	jobResultMap     sync.Map
 	addOneSignal     chan interface{}
 	addLocker        sync.Mutex
 	subParserHub     *sub_parser_hub.SubParserHub
@@ -49,7 +49,6 @@ func NewManualUploadSub2Local(log *logrus.Logger, saveSubHelper *save_sub_helper
 		mediaServer:      mediaServer,
 		processQueue:     llq.New(),
 		jobSet:           hashset.New(),
-		jobResultMap:     sync.Map{},
 		addOneSignal:     make(chan interface{}, 1),
 		subParserHub:     sub_parser_hub.NewSubParserHub(log, ass.NewParser(log), srt.NewParser(log)),
 		workingJob:       nil,
@@ -72,32 +71,6 @@ func NewManualUploadSub2Local(log *logrus.Logger, saveSubHelper *save_sub_helper
 	return m
 }
 
-// IsJobInQueue 是否正在队列中排队，或者正在被处理
-func (m *ManualUploadSub2Local) IsJobInQueue(job *Job) bool {
-	m.addLocker.Lock()
-	defer func() {
-		m.addLocker.Unlock()
-	}()
-
-	if job == nil || job.VideoFPath == "" {
-		return false
-	}
-	if m.jobSet.Contains(job.Identity()) == true {
-		// 已经在队列中了
-		return true
-	} else {
-
-		if m.workingJob == nil {
-			return false
-		}
-		// 还有一种可能，任务从队列拿出来了，正在处理，那么在外部开来也还是在队列中的
-		if m.workingJob.Identity() == job.Identity() {
-			return true
-		}
-	}
-	return false
-}
-
 // Add 添加任务
 func (m *ManualUploadSub2Local) Add(job *Job) {
 
@@ -116,17 +89,6 @@ func (m *ManualUploadSub2Local) Add(job *Job) {
 	m.addOneSignal <- struct{}{}
 
 	return
-}
-
-// JobResult 任务结果，如果成功 ok，如果没有就是空，其他就是错误信息
-func (m *ManualUploadSub2Local) JobResult(job *Job) string {
-
-	value, found := m.jobResultMap.LoadAndDelete(job.Identity())
-	if found == false {
-		return ""
-	}
-
-	return value.(string)
 }
 
 // ListJob 任务列表
@@ -182,19 +144,8 @@ func (m *ManualUploadSub2Local) processSub(job *Job) error {
 		m.workingJob = nil
 		m.addLocker.Unlock()
 
-		// 落库的任务（时间轴校准）把结果写回任务表，不再走内存结果
+		// 落库的任务（时间轴校准）把结果写回任务表
 		m.syncTaskRecord(job, err, successMsg)
-		if job.TaskID > 0 {
-			return
-		}
-
-		if err != nil {
-			m.jobResultMap.Store(job.Identity(), err.Error())
-		} else if successMsg != "" {
-			m.jobResultMap.Store(job.Identity(), "ok|"+successMsg)
-		} else {
-			m.jobResultMap.Store(job.Identity(), "ok")
-		}
 	}()
 
 	m.markTaskRunning(job)
@@ -228,14 +179,15 @@ func (m *ManualUploadSub2Local) processSub(job *Job) error {
 		return err
 	}
 
+	var savedSubFPath string
 	if m.subNameFormatter == subCommon.Emby {
-		err = m.saveSubHelper.WriteSubFile2VideoPath(job.VideoFPath, *subFileInfo, "manual", true, false)
+		savedSubFPath, err = m.saveSubHelper.WriteSubFile2VideoPath(job.VideoFPath, *subFileInfo, "manual", true, false)
 		if err != nil {
 			err = errors.New("WriteSubFile2VideoPath," + job.VideoFPath + "," + err.Error())
 			return err
 		}
 	} else {
-		err = m.saveSubHelper.WriteSubFile2VideoPath(job.VideoFPath, *subFileInfo, "manual", false, false)
+		savedSubFPath, err = m.saveSubHelper.WriteSubFile2VideoPath(job.VideoFPath, *subFileInfo, "manual", false, false)
 		if err != nil {
 			err = errors.New("WriteSubFile2VideoPath," + job.VideoFPath + "," + err.Error())
 			return err
@@ -249,7 +201,48 @@ func (m *ManualUploadSub2Local) processSub(job *Job) error {
 
 	go m.refreshMediaServerOneVideoSubList(job.VideoFPath)
 
+	// 上传时自动校时：和手动触发走同一套任务流程
+	if settings.Get().AdvancedSettings.FixTimeLine == true && savedSubFPath != "" {
+		m.enqueueAutoTimelineFix(job.VideoFPath, savedSubFPath)
+	}
+
 	return nil
+}
+
+// enqueueAutoTimelineFix 上传完成后自动创建校时任务，规则与手动触发一致：
+// 同一字幕已有排队或执行中的任务时跳过
+func (m *ManualUploadSub2Local) enqueueAutoTimelineFix(videoFPath, subFPath string) {
+
+	var active models.TaskRecord
+	if ferr := dao.GetDb().
+		Where("kind = ? AND video_f_path = ? AND sub_f_path = ? AND status IN ?",
+			models.TaskKindTimelineFix, videoFPath, subFPath,
+			[]string{models.TaskStatusPending, models.TaskStatusRunning}).
+		Order("id desc").First(&active).Error; ferr == nil {
+		return
+	}
+
+	record := models.TaskRecord{
+		Kind:       models.TaskKindTimelineFix,
+		VideoFPath: videoFPath,
+		VideoName:  filepath.Base(videoFPath),
+		MovieDir:   filepath.Base(filepath.Dir(videoFPath)),
+		SubFPath:   subFPath,
+		Status:     models.TaskStatusPending,
+	}
+	if err := dao.GetDb().Create(&record).Error; err != nil {
+		m.log.Errorln("enqueueAutoTimelineFix.Create", videoFPath, subFPath, err)
+		return
+	}
+
+	m.Add(&Job{
+		VideoFPath: videoFPath,
+		SubFPath:   subFPath,
+		Mode:       "fix_timeline_only",
+		TaskID:     record.ID,
+	})
+
+	m.log.Infoln("auto timeline fix queued", record.ID, filepath.Base(videoFPath), filepath.Base(subFPath))
 }
 
 // refreshMediaServerOneVideoSubList 刷新媒体服务器中这个视频的字幕列表，失败或查不到都不影响上传结果

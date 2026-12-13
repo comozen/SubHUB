@@ -27,12 +27,14 @@ func (cb *ControllerBase) ChangePwdHandler(c *gin.Context) {
 
 	if settings.Get().UserInfo.Username == "" || settings.Get().UserInfo.Password == "" {
 		// 配置文件中的账号和密码任意一个未空，提示用户需要进行 setup 流程
+		cb.fileDownloader.Log.Warningln("ChangePwdHandler rejected, reason: 账号未初始化, client:", c.ClientIP())
 		c.JSON(http.StatusNoContent, backend2.ReplyCommon{Message: "You need do `Setup`"})
 		return
 	}
 
 	if settings.Get().UserInfo.Password != changePwd.OrgPwd {
 		// 原始的密码不对
+		cb.fileDownloader.Log.Warningln("ChangePwdHandler failed, reason: 原密码错误, client:", c.ClientIP())
 		c.JSON(http.StatusNoContent, backend2.ReplyCommon{Message: "Org Password Error"})
 	} else {
 		// 同意修改密码
@@ -46,6 +48,7 @@ func (cb *ControllerBase) ChangePwdHandler(c *gin.Context) {
 		if saveErr := web_token.Save(""); saveErr != nil {
 			cb.fileDownloader.Log.Warningln("ChangePwdHandler.SaveAccessToken", saveErr)
 		}
+		cb.fileDownloader.Log.Infoln("ChangePwdHandler success, client:", c.ClientIP())
 		c.JSON(http.StatusOK, backend2.ReplyCommon{Message: "ok, need ReLogin"})
 	}
 }

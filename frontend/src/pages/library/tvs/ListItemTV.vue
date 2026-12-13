@@ -3,11 +3,6 @@
     <div class="tv-card__cover">
       <div v-if="!posterInfo?.url" class="tv-card__cover-placeholder"></div>
       <q-img v-else :src="getUrl(posterInfo.url)" class="tv-card__image" no-spinner style="height: 240px" fit="cover" />
-
-      <div v-if="embeddedVideoCount > 0" class="tv-card__embedded" :title="`${embeddedVideoCount} 集带内封字幕`">
-        <q-icon name="closed_caption" size="13px" />
-        <span class="tv-card__embedded-text">内封 {{ embeddedVideoCount }}/{{ totalVideoCount }}</span>
-      </div>
     </div>
 
     <div class="tv-card__body">
@@ -15,10 +10,10 @@
 
       <div class="tv-card__footer">
         <div class="tv-card__detail-trigger" title="点击查看剧集与字幕">
-          <dialog-t-v-detail :data="detailInfo" @changed="getDetailInfo">
-            <div class="tv-card__count" :class="{ 'has-subtitle': hasSubtitleVideoCount > 0 }">
-              <q-icon :name="hasSubtitleVideoCount > 0 ? 'subtitles' : 'subtitles_off'" size="16px" />
-              <span class="tv-card__count-text">{{ hasSubtitleVideoCount }}/{{ totalVideoCount }}</span>
+          <dialog-t-v-detail :data="detailInfo" :disabled="totalVideoCount === 0" @changed="getDetailInfo">
+            <div class="tv-card__count" :class="{ 'has-subtitle': totalVideoCount > 0 }">
+              <q-icon name="video_library" size="16px" />
+              <span class="tv-card__count-text">{{ totalVideoCount > 0 ? '剧集列表' : '无剧集' }}</span>
             </div>
           </dialog-t-v-detail>
         </div>
@@ -37,7 +32,6 @@ import DialogTVDetail from 'pages/library/tvs/DialogTVDetail';
 import BtnUploadMultipleForTv from 'pages/library/tvs/BtnUploadMultipleForTv';
 import LibraryApi from 'src/api/LibraryApi';
 import { getUrl, subtitleUploadList } from 'pages/library/use-library';
-import { hasNonDanmakuSub } from 'src/utils/subtitle';
 
 const props = defineProps({
   data: Object,
@@ -64,15 +58,7 @@ const getDetailInfo = async () => {
   detailInfo.value = res;
 };
 
-const hasSubtitleVideoCount = computed(
-  () => detailInfo.value?.one_video_info.filter((e) => hasNonDanmakuSub(e.sub_f_path_list)).length
-);
-
 const totalVideoCount = computed(() => detailInfo.value?.one_video_info?.length ?? 0);
-
-const embeddedVideoCount = computed(
-  () => detailInfo.value?.one_video_info.filter((e) => (e.embedded_subs?.length ?? 0) > 0).length
-);
 
 watch(subtitleUploadList, (val, oldValue) => {
   if (
@@ -111,11 +97,6 @@ onMounted(() => {
   padding: 8px;
 }
 
-.tv-card__embedded-text {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 .tv-card__cover-placeholder,
 .tv-card__image {
   width: 100%;
@@ -146,17 +127,18 @@ onMounted(() => {
   margin-top: auto;
 }
 
-/* 状态胶囊本身就是入口：点击打开剧集详情 */
+/* 状态胶囊本身就是入口：点击打开剧集详情；只占胶囊自身的宽度 */
 .tv-card__detail-trigger {
   cursor: pointer;
+  justify-self: start;
 }
 
 .tv-card__detail-trigger :deep(> span) {
-  display: flex;
+  display: inline-flex;
 }
 
-.tv-card__detail-trigger:hover .tv-card__count {
-  box-shadow: var(--csf-shadow-focus-ring);
+.tv-card__detail-trigger:hover .tv-card__count.has-subtitle {
+  background: var(--csf-success-chip-hover);
 }
 
 /* 键盘聚焦和悬停同一套描边反馈；可聚焦的是 DialogTVDetail 里的触发 span */
@@ -164,7 +146,7 @@ onMounted(() => {
   outline: none;
 }
 
-.tv-card__detail-trigger :deep(> span:focus-visible) .tv-card__count {
+.tv-card__detail-trigger :deep(> span:focus-visible) .tv-card__count.has-subtitle {
   box-shadow: var(--csf-shadow-focus-ring);
 }
 
@@ -181,6 +163,7 @@ onMounted(() => {
   font-weight: 600;
   white-space: nowrap;
   flex: 0 0 auto;
+  transition: background-color 0.2s ease;
 }
 
 .tv-card__count.has-subtitle {

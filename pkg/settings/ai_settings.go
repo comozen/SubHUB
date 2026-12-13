@@ -28,6 +28,8 @@ type AiSettings struct {
 	MaxTokens    int     `json:"max_tokens"`
 	BatchSize    int     `json:"batch_size"`
 	Temperature  float64 `json:"temperature"`
+	// AutoTranslateOnIngest 收到外部入库事件后自动翻译内封字幕轨
+	AutoTranslateOnIngest bool `json:"auto_translate_on_ingest"`
 }
 
 func NewAiSettings() *AiSettings {

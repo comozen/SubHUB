@@ -12,6 +12,8 @@ import (
 
 func (cb *ControllerBase) LogoutHandler(c *gin.Context) {
 
+	cb.fileDownloader.Log.Infoln("LogoutHandler, client:", c.ClientIP())
+
 	// 注销
 	common.SetAccessToken("")
 	if err := web_token.Save(""); err != nil {

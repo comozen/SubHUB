@@ -115,6 +115,51 @@
       </q-card-actions>
     </q-card>
   </q-dialog>
+
+  <q-dialog v-model="resultShow">
+    <q-card
+      style="width: 480px; max-width: 92vw; display: flex; flex-direction: column; max-height: calc(100vh - 48px)"
+    >
+      <q-card-section class="csf-overlay__header">
+        <div class="csf-overlay__heading">
+          <div class="csf-overlay__title">上传结果</div>
+          <div class="csf-overlay__hint">成功 {{ result.success.length }} 个，失败 {{ result.fail.length }} 个</div>
+        </div>
+        <q-btn icon="close" flat round dense class="csf-icon-btn--md" v-close-popup title="关闭" />
+      </q-card-section>
+
+      <q-separator />
+
+      <q-card-section style="flex: 1 1 auto; min-height: 0; overflow: auto">
+        <q-list separator>
+          <q-item v-for="item in result.success" :key="'ok-' + item.name">
+            <q-item-section avatar>
+              <q-icon name="check_circle" color="positive" />
+            </q-item-section>
+            <q-item-section>
+              <q-item-label>{{ item.name }}</q-item-label>
+              <q-item-label caption v-if="item.episode">第{{ item.episode }}集</q-item-label>
+            </q-item-section>
+          </q-item>
+          <q-item v-for="item in result.fail" :key="'fail-' + item.name">
+            <q-item-section avatar>
+              <q-icon name="error" color="negative" />
+            </q-item-section>
+            <q-item-section>
+              <q-item-label>{{ item.name }}</q-item-label>
+              <q-item-label caption class="text-negative">{{ item.message }}</q-item-label>
+            </q-item-section>
+          </q-item>
+        </q-list>
+      </q-card-section>
+
+      <q-separator />
+
+      <q-card-actions class="csf-dialog-actions row justify-end">
+        <q-btn class="csf-btn-soft" color="primary" flat label="我知道了" v-close-popup />
+      </q-card-actions>
+    </q-card>
+  </q-dialog>
 </template>
 
 <script setup>
@@ -140,6 +185,8 @@ const submitting = ref(false);
 const mapForm = reactive({});
 const isDragover = ref(false);
 const uploadFiles = ref([]);
+const resultShow = ref(false);
+const result = reactive({ success: [], fail: [] });
 
 const handleUploadClick = () => {
   show.value = true;
@@ -148,31 +195,52 @@ const handleUploadClick = () => {
 
 const upload = async () => {
   submitting.value = true;
+  const success = [];
+  const fail = [];
   // eslint-disable-next-line no-restricted-syntax
-  for (const name of Object.keys(mapForm)) {
-    const item = mapForm[name];
-    if (item) {
-      const formData = new FormData();
-      formData.append('video_f_path', item.video_f_path);
-      formData.append(
-        'file',
-        uploadFiles.value.find((file) => file.name === name)
-      );
-      // eslint-disable-next-line no-await-in-loop
-      await LibraryApi.uploadSubtitle(formData);
-      // eslint-disable-next-line no-await-in-loop
-      await getSubtitleUploadList();
-      // sleep 1s
-      // eslint-disable-next-line no-await-in-loop,no-promise-executor-return
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-      eventBus.emit('subtitle-uploaded');
+  for (const file of uploadFiles.value) {
+    const item = mapForm[file.name];
+    if (!item) {
+      fail.push({ name: file.name, message: '未选择对应的集数' });
+      // eslint-disable-next-line no-continue
+      continue;
     }
+    const formData = new FormData();
+    formData.append('video_f_path', item.video_f_path);
+    formData.append('file', file);
+    // eslint-disable-next-line no-await-in-loop
+    const [, err] = await LibraryApi.uploadSubtitle(formData);
+    if (err) {
+      fail.push({
+        name: file.name,
+        episode: item.episode,
+        message: err?.response?.data?.message || err.message || '上传失败',
+      });
+      // eslint-disable-next-line no-continue
+      continue;
+    }
+    success.push({ name: file.name, episode: item.episode });
+    // eslint-disable-next-line no-await-in-loop
+    await getSubtitleUploadList();
+    // sleep 1s
+    // eslint-disable-next-line no-await-in-loop,no-promise-executor-return
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    eventBus.emit('subtitle-uploaded');
   }
-  SystemMessage.success('字幕上传成功。如果设置开启了“自动校正时间轴”，处理需要一些时间，请耐心等待', {
-    timeout: 3000,
-  });
+
   submitting.value = false;
   show.value = false;
+
+  if (fail.length === 0) {
+    SystemMessage.success('字幕上传成功。如果设置开启了“自动校正时间轴”，处理需要一些时间，请耐心等待', {
+      timeout: 3000,
+    });
+    return;
+  }
+
+  result.success = success;
+  result.fail = fail;
+  resultShow.value = true;
 };
 
 const addMapForm = (file) => {
