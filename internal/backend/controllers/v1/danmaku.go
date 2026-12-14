@@ -65,12 +65,12 @@ func (cb *ControllerBase) SearchDanmaku(c *gin.Context) {
 }
 
 func danmakuKeywords(videoFPath string, isMovie bool) []string {
-	ptn, err := decode.GetVideoInfoFromFileName(videoFPath)
+	baseName := filepath.Base(videoFPath)
+	ptn, err := decode.GetVideoInfoFromFileName(baseName)
 	if err == nil && ptn.Title != "" {
 		return []string{ptn.Title}
 	}
-	base := strings.TrimSuffix(filepath.Base(videoFPath), filepath.Ext(videoFPath))
-	return []string{base}
+	return []string{strings.TrimSuffix(baseName, filepath.Ext(baseName))}
 }
 
 func (cb *ControllerBase) DownloadDanmaku(c *gin.Context) {
