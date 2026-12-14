@@ -96,7 +96,7 @@
             :src="playUrl"
             controls
             autoplay
-            controlslist="nocc"
+            controlslist="nocc nopip"
             @ready="handleMoviReady"
             @timeupdate="handleTimeUpdate"
             @error="handleMoviError"
