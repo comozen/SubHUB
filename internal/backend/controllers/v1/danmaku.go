@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -94,6 +95,11 @@ func (cb *ControllerBase) SearchDanmaku(c *gin.Context) {
 		}(i, src)
 	}
 	wg.Wait()
+
+	// 匹配上的站点优先展示，组内保持配置顺序
+	sort.SliceStable(results, func(i, j int) bool {
+		return results[i].Candidate != nil && results[j].Candidate == nil
+	})
 
 	c.JSON(http.StatusOK, map[string]interface{}{
 		"keywords": keywords,
