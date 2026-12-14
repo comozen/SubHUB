@@ -9,10 +9,14 @@
       <div v-for="s in sites" :key="s.provider_id" class="danmaku-search__site">
         <div class="danmaku-search__site-name">{{ s.name }}</div>
         <template v-if="s.candidate">
-          <div class="danmaku-search__site-title" :title="s.candidate.Title">{{ s.candidate.Title }}</div>
-          <div class="danmaku-search__site-meta">
-            <span v-if="s.candidate.Year > 0">{{ s.candidate.Year }}</span>
-            <span v-if="s.candidate.TypeName"> · {{ s.candidate.TypeName }}</span>
+          <div class="danmaku-search__site-title" :title="s.candidate.Title">
+            {{ s.candidate.Title }}<span v-if="s.candidate.Year > 0"> ({{ s.candidate.Year }})</span>
+          </div>
+          <div
+            class="danmaku-search__site-score"
+            :class="{ 'danmaku-search__site-score--high': s.candidate.Score >= 0.8 }"
+          >
+            置信度 {{ Math.round(s.candidate.Score * 100) }}%
           </div>
           <q-btn
             icon="download"
@@ -175,9 +179,14 @@ onMounted(() => {
   max-width: 100%;
 }
 
-.danmaku-search__site-meta {
+.danmaku-search__site-score {
   font-size: 12px;
   color: var(--csf-text-muted);
+}
+
+.danmaku-search__site-score--high {
+  color: var(--csf-primary);
+  font-weight: 600;
 }
 
 .danmaku-search__site-none {
