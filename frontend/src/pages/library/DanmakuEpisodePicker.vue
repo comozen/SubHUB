@@ -13,20 +13,18 @@
 
       <q-card-section class="csf-drawer__body">
         <div class="danmaku-picker__bar">
+          <span class="danmaku-picker__count">已选 {{ selected.length }} 集</span>
           <q-btn
             icon="download"
             label="下载已选的弹幕"
             color="primary"
             flat
-            dense
             no-caps
-            size="sm"
             class="csf-btn-soft"
             :disable="selected.length === 0 || submitting"
             :loading="submitting"
             @click="submit"
           />
-          <span class="danmaku-picker__count">已选 {{ selected.length }}</span>
         </div>
 
         <q-list separator class="csf-drawer-list">
