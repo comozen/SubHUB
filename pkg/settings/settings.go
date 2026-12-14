@@ -23,6 +23,7 @@ type Settings struct {
 	TimelineFixerSettings *TimelineFixerSettings `json:"timeline_fixer_settings"`
 	ExperimentalFunction  *ExperimentalFunction  `json:"experimental_function"`
 	AiSettings            *AiSettings            `json:"ai_settings"`
+	Danmaku               *DanmakuSettings       `json:"danmaku_settings"`
 }
 
 func Get(reloadSettings ...bool) *Settings {
@@ -228,6 +229,11 @@ func (s *Settings) ensureDefaults() {
 		if s.AiSettings.Temperature <= 0 {
 			s.AiSettings.Temperature = DefaultAiTemperature
 		}
+	}
+	if s.Danmaku == nil {
+		s.Danmaku = NewDanmakuSettings()
+	} else {
+		s.Danmaku.ensureDefaults()
 	}
 }
 

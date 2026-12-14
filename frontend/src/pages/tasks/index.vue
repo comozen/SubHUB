@@ -165,7 +165,11 @@ const filteredTasks = computed(() => {
 
 const isTranslate = (task) => task.kind === 'translate';
 
-const kindLabel = (kind) => (kind === 'timeline_fix' ? '校时' : '翻译');
+const kindLabel = (kind) => {
+  if (kind === 'timeline_fix') return '校时';
+  if (kind === 'danmaku') return '弹幕';
+  return '翻译';
+};
 
 const progressOf = (task) => {
   if (!task.total_cues) {

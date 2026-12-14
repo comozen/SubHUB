@@ -44,5 +44,9 @@ class LibraryApi extends BaseApi {
   getSubTitleQueueList = () => this.http(`/v1/subtitles/list_manual_upload_2_local_job`);
 
   getSearchSubtitleInfo = (data) => this.http(`/v1/preview/search_other_web`, data, 'POST');
+
+  searchDanmaku = (data) => this.http('/v1/danmaku/search', data, 'POST');
+
+  downloadDanmaku = (data) => this.http('/v1/danmaku/download', data, 'POST');
 }
 export default new LibraryApi();

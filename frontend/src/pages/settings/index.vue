@@ -46,6 +46,7 @@ import SubtitleSiteSettings from 'pages/settings/SettingsPanelSubtitleSite';
 import ProxySettings from 'pages/settings/SettingsPanelProxy';
 import TmdbSettings from 'pages/settings/SettingsPanelTmdb';
 import ApiKeySettings from 'pages/settings/SettingsPanelApiKey';
+import DanmakuSettings from 'pages/settings/SettingsPanelDanmaku';
 import AiSettings from 'pages/settings/SettingsPanelAI';
 import { formModel, submitAll, useSettings } from 'pages/settings/use-settings';
 import FormSubmitArea from 'pages/settings/FormSubmitArea';
@@ -129,6 +130,12 @@ const tabGroups = [
         subtitle: '面向开发者的开放接口，通过 API key 鉴权。',
         icon: 'key',
         component: ApiKeySettings,
+      },
+      {
+        title: '弹幕搜索',
+        subtitle: '从弹幕平台搜索并下载弹幕字幕，保存为 ASS 文件。MVP 仅支持腾讯源。',
+        icon: 'format_list_bulleted',
+        component: DanmakuSettings,
       },
     ],
   },

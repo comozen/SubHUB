@@ -25,6 +25,7 @@
 
       <q-card-section class="sub-search__body">
         <search-panel-manual :is-movie="isMovie" :path="path" />
+        <danmaku-search-panel :is-movie="isMovie" :path="path" />
       </q-card-section>
     </q-card>
   </q-dialog>
@@ -33,6 +34,7 @@
 <script setup>
 import { ref } from 'vue';
 import SearchPanelManual from 'pages/library/SearchPanelManual.vue';
+import DanmakuSearchPanel from 'pages/library/DanmakuSearchPanel.vue';
 
 defineProps({
   path: String,

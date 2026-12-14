@@ -45,6 +45,7 @@ func (TaskRecord) TableName() string {
 const (
 	TaskKindTranslate   = "translate"
 	TaskKindTimelineFix = "timeline_fix"
+	TaskKindDanmaku     = "danmaku"
 )
 
 const (

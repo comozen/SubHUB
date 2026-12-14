@@ -111,6 +111,9 @@ func InitRouter(
 		GroupV1.GET("/subtitles/list_manual_upload_2_local_job", cbV1.ListManualUploadSubtitle2LocalJob)
 
 		GroupV1.POST("/preview/search_other_web", cbV1.PreviewSearchOtherWeb)
+
+		GroupV1.POST("/danmaku/search", cbV1.SearchDanmaku)
+		GroupV1.POST("/danmaku/download", cbV1.DownloadDanmaku)
 	}
 
 	// 外部 API 路由: /api/v1/xxx，使用设置里的外部 API Token 认证
