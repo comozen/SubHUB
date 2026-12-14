@@ -8,15 +8,15 @@
     class="csf-icon-btn"
     v-bind="$attrs"
     @click="visible = true"
-    title="字幕搜索"
+    title="搜索"
   />
 
   <q-dialog v-model="visible">
     <q-card class="sub-search">
       <q-card-section class="sub-search__header">
         <div class="sub-search__heading">
-          <div class="sub-search__title">字幕搜索</div>
-          <div class="sub-search__hint">点击关键字，在新标签页打开对应站点的搜索结果</div>
+          <div class="sub-search__title">搜索</div>
+          <div class="sub-search__hint">字幕关键字开外链；弹幕向已开启站点并发搜索、按站返回最佳匹配</div>
         </div>
         <q-btn icon="close" flat round dense class="csf-icon-btn--md" v-close-popup title="关闭" />
       </q-card-section>
