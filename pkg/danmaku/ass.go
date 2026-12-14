@@ -3,18 +3,21 @@ package danmaku
 import (
 	"bytes"
 	"fmt"
+	"math"
 	"sort"
+	"unicode"
 )
 
+// ASSConverter 移植自 danmuplus Core/Danmaku2Ass，Sync 布局算法。
 type ASSConverter struct {
 	PlayResX    int
 	PlayResY    int
 	FontName    string
 	FontSize    int
-	ScrollSpeed int
+	ScrollSpeed int // 基准滚动秒数（插件 8 + TuneDuration）
 	TopDuration int
 	BotDuration int
-	LineCount   int
+	LineCount   int // 0 = 自动 PlayResY/FontSize
 }
 
 func NewASSConverter() *ASSConverter {
@@ -22,96 +25,143 @@ func NewASSConverter() *ASSConverter {
 		PlayResX: 1920, PlayResY: 1080,
 		FontName: "黑体", FontSize: 60,
 		ScrollSpeed: 8, TopDuration: 4, BotDuration: 4,
-		LineCount: 15,
+		LineCount: 0,
 	}
+}
+
+func (c *ASSConverter) lineCount() int {
+	if c.LineCount > 0 {
+		return c.LineCount
+	}
+	return c.PlayResY / c.FontSize
+}
+
+// displayLength: CJK=2, ASCII=1（与插件 Encoding.Default 在 GBK 下的行为一致）
+func displayLength(s string) int {
+	n := 0
+	for _, r := range s {
+		if r > 127 || unicode.Is(unicode.Han, r) {
+			n += 2
+		} else {
+			n++
+		}
+	}
+	return n
 }
 
 type assEvent struct {
 	Start float64
 	End   float64
 	Text  string
-	Style string
 }
 
-type slot struct {
-	endTime float64
-}
-
+// Convert 生成 ASS 字幕。碰撞检测与插件 Collision.Detect 同逻辑：
+// scroll 的 Leave = Start + Width/Speed（完全进入屏幕的时间），
+// 所有行都忙时丢弃该条（DropOffset=0）。
 func (c *ASSConverter) Convert(items []DanmakuItem) ([]byte, error) {
 	sorted := make([]DanmakuItem, len(items))
 	copy(sorted, items)
 	sort.Slice(sorted, func(i, j int) bool { return sorted[i].Progress < sorted[j].Progress })
 
-	scrollSlots := make([]slot, c.LineCount)
-	topSlots := make([]slot, c.LineCount)
-	botSlots := make([]slot, c.LineCount)
+	lc := c.lineCount()
+	scrollLeaves := make([]float64, lc)
+	stayedLeaves := make([]float64, lc) // top 和 bottom 共用（插件同款）
 
-	var events []assEvent
-	lineH := float64(c.FontSize) * 1.2
+	speed := float64(c.PlayResX) / float64(c.ScrollSpeed) // px/s
 	fs := float64(c.FontSize)
 	px := float64(c.PlayResX)
 	py := float64(c.PlayResY)
 
+	var events []assEvent
 	for _, item := range sorted {
 		if item.Mode >= 7 && item.Mode <= 15 {
 			continue
 		}
 		start := float64(item.Progress) / 1000.0
 		text := assEscape(item.Content)
+		dl := displayLength(item.Content)
+		width := fs * float64(dl)
 
 		switch {
 		case item.Mode == 1 || item.Mode == 2 || item.Mode == 3 || item.Mode == 6:
-			end := start + float64(c.ScrollSpeed)
-			idx := findFreeSlot(scrollSlots, start, end, c.LineCount)
-			y := float64(idx)*lineH + fs/2.0
-			tw := float64(len(item.Content))*fs*0.55 + 10
-			move := fmt.Sprintf("{\\move(%.0f,%.0f,%.0f,%.0f)}", px, y, -tw, y)
-			events = append(events, assEvent{Start: start, End: end, Text: move + text, Style: "Danmaku"})
+			// Scroll: Sync 模式，所有弹幕同速
+			duration := (px + width) / speed
+			leave := start + width/speed
+			line, offset := detect(scrollLeaves, start, lc)
+			if offset > 0 {
+				continue // DropOffset=0：满了就丢
+			}
+			scrollLeaves[line] = math.Ceil(leave)
+			y := (float64(line) + 1) * fs
+			if y < fs {
+				y = fs
+			}
+			x1 := px + math.Floor(width/2)
+			x2 := -math.Floor(width / 2)
+			move := fmt.Sprintf("{\\move(%.0f,%.0f,%.0f,%.0f)}", x1, y, x2, y)
+			events = append(events, assEvent{Start: start, End: start + duration, Text: move + text})
 
-		case item.Mode == 4:
-			end := start + float64(c.BotDuration)
-			idx := findFreeSlot(botSlots, start, end, c.LineCount)
-			y := py - (float64(idx)+1)*lineH - fs/2.0
-			pos := fmt.Sprintf("{\\pos(%.0f,%.0f)}", px/2.0, y)
-			events = append(events, assEvent{Start: start, End: end, Text: pos + text, Style: "Danmaku"})
+		case item.Mode == 5: // Top
+			duration := float64(c.TopDuration)
+			leave := start + duration
+			line, offset := detect(stayedLeaves, start, lc)
+			if offset > 0 {
+				continue
+			}
+			stayedLeaves[line] = math.Ceil(leave)
+			y := float64(line) * fs
+			pos := fmt.Sprintf("{\\pos(%.0f,%.0f)}", px/2, y)
+			events = append(events, assEvent{Start: start, End: leave, Text: pos + text})
 
-		case item.Mode == 5:
-			end := start + float64(c.TopDuration)
-			idx := findFreeSlot(topSlots, start, end, c.LineCount)
-			y := float64(idx)*lineH + fs/2.0
-			pos := fmt.Sprintf("{\\pos(%.0f,%.0f)}", px/2.0, y)
-			events = append(events, assEvent{Start: start, End: end, Text: pos + text, Style: "Danmaku"})
+		case item.Mode == 4: // Bottom
+			duration := float64(c.BotDuration)
+			leave := start + duration
+			line, offset := detect(stayedLeaves, start, lc)
+			if offset > 0 {
+				continue
+			}
+			stayedLeaves[line] = math.Ceil(leave)
+			height := fs // 单行
+			y := py - float64(line)*fs - height
+			pos := fmt.Sprintf("{\\pos(%.0f,%.0f)}", px/2, y)
+			events = append(events, assEvent{Start: start, End: leave, Text: pos + text})
 		}
 	}
 	return c.renderASS(events)
 }
 
-func findFreeSlot(slots []slot, start, end float64, max int) int {
-	for i := 0; i < max && i < len(slots); i++ {
-		if slots[i].endTime == 0 || slots[i].endTime <= start {
-			slots[i] = slot{endTime: end}
-			return i
+// detect 与插件 Collision.Detect 一致：找第一个 beyond>=0 的行；
+// 全忙时返回最 soon 的行和正偏移（调用方据此丢弃）。
+func detect(leaves []float64, start float64, lc int) (int, float64) {
+	bestLine, bestBeyond := 0, math.Inf(-1)
+	for i := 0; i < lc; i++ {
+		beyond := start - leaves[i]
+		if beyond >= 0 {
+			return i, 0
+		}
+		if beyond > bestBeyond {
+			bestBeyond = beyond
+			bestLine = i
 		}
 	}
-	return 0
+	return bestLine, -bestBeyond
 }
 
 func (c *ASSConverter) renderASS(events []assEvent) ([]byte, error) {
 	var buf bytes.Buffer
 	buf.WriteString("[Script Info]\n")
-	buf.WriteString(fmt.Sprintf("Title: danmaku\nScriptType: v4.00+\nPlayResX: %d\nPlayResY: %d\n", c.PlayResX, c.PlayResY))
-	buf.WriteString("WrapStyle: 2\nScaledBorderAndShadow: yes\nYCbCr Matrix: TV.709\nTimer: 100.0000\n\n")
+	buf.WriteString(fmt.Sprintf("Title: danmaku\nScriptType: v4.00+\nCollisions: Normal\nPlayResX: %d\nPlayResY: %d\n", c.PlayResX, c.PlayResY))
+	buf.WriteString("Timer: 10.0000\nWrapStyle: 2\nScaledBorderAndShadow: no\n\n")
 	buf.WriteString("[V4+ Styles]\n")
 	buf.WriteString("Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n")
-	tpl := fmt.Sprintf("Style: %%s,%s,%d,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,0,7,10,10,10,1\n", c.FontName, c.FontSize)
-	buf.WriteString(fmt.Sprintf(tpl, "Default"))
-	buf.WriteString(fmt.Sprintf(tpl, "Alternate"))
-	buf.WriteString(fmt.Sprintf(tpl, "Danmaku"))
+	buf.WriteString(fmt.Sprintf("Style: Default,%s,54,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0.00,0.00,1,2.00,0.00,2,30,30,120,0\n", c.FontName))
+	buf.WriteString(fmt.Sprintf("Style: Alternate,%s,36,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0.00,0.00,1,2.00,0.00,2,30,30,84,0\n", c.FontName))
+	buf.WriteString(fmt.Sprintf("Style: Danmaku,%s,%d,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0.00,0.00,1,1.00,0.00,2,30,30,30,0\n", c.FontName, c.FontSize))
 	buf.WriteString("\n[Events]\n")
 	buf.WriteString("Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n")
 	for _, ev := range events {
-		buf.WriteString(fmt.Sprintf("Dialogue: 0,%s,%s,%s,,0000,0000,0000,,%s\n",
-			formatASSTime(ev.Start), formatASSTime(ev.End), ev.Style, ev.Text))
+		buf.WriteString(fmt.Sprintf("Dialogue: 0,%s,%s,Danmaku,,0000,0000,0000,,%s\n",
+			formatASSTime(ev.Start), formatASSTime(ev.End), ev.Text))
 	}
 	return buf.Bytes(), nil
 }
