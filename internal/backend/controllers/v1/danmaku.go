@@ -235,6 +235,14 @@ func (cb *ControllerBase) runDanmakuDownload(recordID uint, providerID, candidat
 		cb.log.Errorf("DanmakuDownload failed id=%d: %v", recordID, err)
 		return
 	}
+	// 0 条不写空文件：该站可能暂无弹幕，标失败便于日后重试
+	if len(result.Items) == 0 {
+		dao.GetDb().Model(&models.TaskRecord{}).Where("id = ?", recordID).Updates(map[string]interface{}{
+			"status": models.TaskStatusFailed, "error_message": "该站未获取到弹幕（可能暂无弹幕），未生成文件",
+		})
+		cb.log.Warnf("DanmakuDownload id=%d site=%s ep=%s: 0 items, skip write", recordID, providerID, episodeID)
+		return
+	}
 
 	converter := danmaku.NewASSConverter()
 	if ds := settings.Get().Danmaku; ds != nil {
