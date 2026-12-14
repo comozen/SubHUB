@@ -52,7 +52,7 @@
             </q-menu>
           </div>
 
-          <div class="preview-dialog__sub-size" role="group" aria-label="字幕字号">
+          <div v-if="!isDanmaku" class="preview-dialog__sub-size" role="group" aria-label="字幕字号">
             <button
               type="button"
               class="preview-dialog__sub-step"
@@ -108,9 +108,14 @@
             <span>正在加载播放器…</span>
           </div>
 
-          <div v-if="activeTexts.length" class="preview-dialog__subtitle" :style="{ fontSize: `${subFontSize}px` }">
+          <div
+            v-if="!isDanmaku && activeTexts.length"
+            class="preview-dialog__subtitle"
+            :style="{ fontSize: `${subFontSize}px` }"
+          >
             <p v-for="(text, index) in activeTexts" :key="index">{{ text }}</p>
           </div>
+          <DanmakuOverlay v-if="isDanmaku && danmakuParsed" :parsed="danmakuParsed" :get-time="readCurrentTime" />
         </div>
       </q-card-section>
     </q-card>
@@ -121,8 +126,10 @@
 import { computed, defineAsyncComponent, ref } from 'vue';
 import { LocalStorage } from 'quasar';
 import { getUrl } from 'pages/library/use-library';
-import { decodeSubtitle, parseSubtitle, subTimeToSeconds } from 'src/utils/subtitle';
+import { decodeSubtitle, parseSubtitle, subTimeToSeconds, isDanmakuSub } from 'src/utils/subtitle';
+import { parseDanmakuAss } from 'src/utils/danmaku';
 import { getMediaTitle } from 'src/utils/common';
+import DanmakuOverlay from 'pages/library/DanmakuOverlay.vue';
 
 // movi-player 默认构建把 FFmpeg WASM 内嵌在 JS 里（约 12MB），所以只在打开预览时才加载
 const MoviPlayer = defineAsyncComponent(() => import('movi-player/vue').then((m) => m.MoviPlayer));
@@ -157,6 +164,10 @@ const playerReady = ref(false);
 const subLoadError = ref('');
 const cues = ref([]);
 const activeTexts = ref([]);
+// 弹幕走独立滚动渲染层（保留 \move/\pos），对白字幕走文本 overlay
+const isDanmaku = ref(false);
+const danmakuParsed = ref(null);
+const readCurrentTime = () => moviEl.value?.currentTime ?? 0;
 const subFontSize = ref(Number(LocalStorage.getItem('previewSubFontSize')) || 28);
 // 外部打开时指定要选中的内嵌轨（id 是容器流索引，label/language 用于兜底匹配）
 const pendingTrackHint = ref(null);
@@ -230,6 +241,8 @@ const handleTimeUpdate = (detail) => {
 const loadSubtitle = async (url) => {
   subLoadError.value = '';
   activeTexts.value = [];
+  isDanmaku.value = false;
+  danmakuParsed.value = null;
 
   if (!url) {
     cues.value = [];
@@ -242,7 +255,21 @@ const loadSubtitle = async (url) => {
       throw new Error(`HTTP ${res.status}`);
     }
     const name = url.split(/\/|\\/).pop();
-    cues.value = parseSubtitle(decodeSubtitle(await res.arrayBuffer()), name).map((cue) => ({
+    const text = decodeSubtitle(await res.arrayBuffer());
+
+    if (isDanmakuSub(name)) {
+      const parsed = parseDanmakuAss(text);
+      if (parsed.events.length === 0) {
+        subLoadError.value = '没有解析到弹幕内容';
+      } else {
+        isDanmaku.value = true;
+        danmakuParsed.value = parsed;
+      }
+      cues.value = [];
+      return;
+    }
+
+    cues.value = parseSubtitle(text, name).map((cue) => ({
       start: subTimeToSeconds(cue.start),
       end: subTimeToSeconds(cue.end),
       text: cue.text,
