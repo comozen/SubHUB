@@ -98,11 +98,11 @@ const submit = async () => {
 
 <style scoped lang="scss">
 .danmaku-picker__bar {
-  /* 吸顶：列表滚动时下载栏固定不随内容滚 */
+  /* 吸顶：列表滚动时下载栏固定不随内容滚；--csf-surface 半透明会透底，用不透明底 */
   position: sticky;
   top: 0;
   z-index: 2;
-  background: var(--csf-surface);
+  background: #fff;
   display: flex;
   align-items: center;
   justify-content: space-between;
