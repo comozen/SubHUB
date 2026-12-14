@@ -8,6 +8,8 @@
 
 下文 `file:line` 均相对 danmuplus 仓库根目录。
 
+> **2026-12-14 更新**：§8（SubHUB 接入面分析）的多处结论已随代码演进过期，更正见 §8.0；实施方案与已定决策见 [danmaku-search-design.md](danmaku-search-design.md)。
+
 ## 1. 结论先行
 
 1. 现有弹幕 ASS 文件就是这个插件（或其上游 fengymi/emby-plugin-danmu / jellyfin-plugin-danmu 谱系）生成的，命名规则写死在 `LibraryManagerEventsHelper.cs:1964`：
@@ -96,13 +98,25 @@
 
 > 2026-12-08 补充：对照 SubHUB 后端（ChineseSubFinder 谱系）当前代码逐模块核对，回答「若 SubHUB 自建弹幕下载，需要哪些机制、动哪些模块」。下文 `file:line` 相对 SubHUB 仓库。
 
+### 8.0 2026-12-14 更正（以下原文结论已过期）
+
+| 原文结论 | 现状（已核实） |
+| --- | --- |
+| 8.1-1 / 8.3-1：弹幕被当作「已有中文字幕」抑制真实字幕补全，声称剧集侧已修复 | 剧集侧该判定**已随 nocrawl 删除**：`readSeriesInfo` / `whichSeasonEpsNeedDownloadSub` 全仓零命中，`pkg/logic/series_helper/seriesHelper.go` 只剩 `GetSeriesListFromDirs` / `GetSeriesList`。现存判定只有电影侧 `MovieHasChineseSub`（弹幕在 `pkg/logic/movie_helper/moviehelper.go:36` 排除）与入库自动翻译 `hasChineseExternalSub`（`internal/backend/controllers/v1/step_translate.go:99`，弹幕在 `:107` 排除），均已排除弹幕 |
+| 8.1-1：`pkg/ifaces/iSupplier.go:9` | 该文件已删除，`pkg/ifaces` 只剩 `iHotFix.go` / `iSubFormatter.go` / `iSubParser.go` |
+| 8.1-5：最自然的触发点挂在现有 6h 定时全库扫描上（`video_scan_and_refresh_helper.go:91`） | `pkg/logic/video_scan_and_refresh_helper/` 已删除，`ScanInterval` 只剩 cron 表达式校验（`internal/backend/controllers/base/check_cron.go:24`）。实际方案改为**用户在搜索面板主动触发**，见 [danmaku-search-design.md](danmaku-search-design.md) |
+| 8.2：`pkg/types/task_queue/task_queue.go:17`、`pkg/downloader/queue_local.go:150-220` | 两个文件均已删除，`pkg/downloader` 只剩 `cache_info.go` / `downloader.go`；任务统一走 `TaskRecord`（表名沿用 `translate_records`） |
+| 8.2 / 8.1-3：`IsDanmakuSub` 在 `pkg/sub_helper/sub_helper.go:358` | 实际位置 `pkg/sub_helper/sub_helper.go:59` |
+| 8.3-2：弹幕是否从校时间轴过滤（待定） | 已定并实施（2026-12-14）：前端入口隐藏 + 接口拒绝，见 §9-2 |
+| 8.3-3：预览播放器自动挂载第一个字幕 | 预览线在 2026-12-13 有变更，本条结论需重新核对 |
+
 ### 8.1 结论先行
 
 1. **弹幕不适合做成字幕供应商**。`ISupplier` 的语义是「给定视频/剧集，搜出一批候选字幕文件」（`pkg/ifaces/iSupplier.go:9`），弹幕则是「按平台剧目匹配 → 单条弹幕流 → 归一化 XML → 转 ASS」，没有候选列表、多语言、压缩包这些概念，套进供应商链会扭曲两边。
 2. **SubHUB 后端完全没有弹幕概念**（Go 代码 grep `danmu/danmaku` 零命中）。弹幕/字幕的区分原先只存在于前端文件名启发式（`frontend/src/utils/subtitle.js:24`）。后端会把弹幕 ASS 当普通中文字幕处理的几处逻辑中，功能性缺陷（抑制真实字幕自动补全）已于 2026-12-08 修复，见 8.3-1。
 3. **落盘命名沿用插件格式即可零改动兼容**。写成 `<视频名>.chs[<ProviderId>_danmu].ass` 后，静态文件服务、`SearchMatchedSubFileByOneVideo`（前缀 + `.srt/.ass/.ssa`，`pkg/sub_helper/sub_helper.go:367`）、前端分组/预览全部天然可用。
 4. **「B站 XML → ASS」在 Go 生态没有现成库**（Python `danmaku2ass`、Rust `danmu2ass`、Deno 各有实现），需要自研移植；算法公开且插件 C# 实现仅 ~10 个文件，属于有界工作量。也可分两步：先落 XML，ASS 由后续转换器生成。
-5. **最自然的触发点挂在现有 6h 定时全库扫描上**（`CommonSettings.ScanInterval` 默认 `@every 6h`，`video_scan_and_refresh_helper.go:91` 的 `Start` → `FilterMovieAndSeriesNeedDownload`），把「需要弹幕的视频」送入独立任务队列，而不是新造调度器。
+5. **最自然的触发点挂在现有 6h 定时全库扫描上**（`CommonSettings.ScanInterval` 默认 `@every 6h`，`video_scan_and_refresh_helper.go:91` 的 `Start` → `FilterMovieAndSeriesNeedDownload`），把「需要弹幕的视频」送入独立任务队列，而不是新造调度器。**（2026-12-14 更正：该 helper 已删除，`ScanInterval` 只剩 cron 校验；实际方案改为用户在搜索面板主动触发，见 [danmaku-search-design.md](danmaku-search-design.md)）**
 
 ### 8.2 机制 → 现有模块映射
 
@@ -125,8 +139,8 @@
    - 电影：`MovieHasChineseSub`（`pkg/logic/movie_helper/moviehelper.go:80`）对目录内所有字幕文件解析内容判中文。弹幕 ASS 的对白文本是中文，语言统计（`pkg/logic/sub_parser/ass/ass.go:136-140`）判为中文 → `found = true`；`MovieNeedDlSub`（`:148`）据此跳过自动下载。
    - 剧集：`readSeriesInfo`（`pkg/logic/series_helper/seriesHelper.go:32`）用同样方式收集每集的「已下载中文字幕」→ `whichSeasonEpsNeedDownloadSub`（`:312`）跳过。
    - 后果：只要目录里有一条弹幕 ASS，这个视频就永远显示「已有字幕」，真正的对白字幕缺失也不会自动补。修复方向 = 后端引入与前端同口径的弹幕文件名判定（含 `danmu`），在「已有中文字幕」校验中排除弹幕文件。
-   - **已修复（2026-12-08）**：新增共享判定 `sub_helper.IsDanmakuSub`（`pkg/sub_helper/sub_helper.go:358`，取路径最后一段、大小写不敏感匹配 `danmu`，与前端 `isDanmakuSub` 同口径），并在两处「已有中文字幕」判定中排除弹幕：电影 `MovieHasChineseSub`（`pkg/logic/movie_helper/moviehelper.go:99`）、剧集 `readSeriesInfo`（`pkg/logic/series_helper/seriesHelper.go:70`）。字幕列表类接口（`SearchMatchedSubFileByOneVideo` 等）刻意不动，前端弹幕分组不受影响。测试：`TestIsDanmakuSub`、`TestMovieHasChineseSubExcludesDanmaku`。
-2. **弹幕进入「校时间轴」列表**：电影卡片与剧集弹窗的校时间轴弹窗直接遍历全部字幕（`ListItemMovie.vue:84`、`DialogTVDetail.vue:91`），后端 `fix_timeline` 接口无校验。对弹幕做时间轴校准无意义且会改写弹幕文件。过滤点可放前端（与分组同口径），也可在接口层拒绝。
+   - **已实施（2026-12-08，2026-12-14 更正）**：共享判定 `sub_helper.IsDanmakuSub`（`pkg/sub_helper/sub_helper.go:59`，取路径最后一段、大小写不敏感匹配 `danmu`，与前端 `isDanmakuSub` 同口径）。电影侧 `MovieHasChineseSub` 在 `pkg/logic/movie_helper/moviehelper.go:36` 排除弹幕；入库自动翻译 `hasChineseExternalSub` 在 `internal/backend/controllers/v1/step_translate.go:107` 排除。**剧集侧不存在该判定**（`readSeriesInfo` / `whichSeasonEpsNeedDownloadSub` 已随 nocrawl 删除），原文「剧集 `seriesHelper.go` 已修复」的说法不成立（见 §8.0）。字幕列表类接口（`SearchMatchedSubFileByOneVideo` 等）刻意不动，前端弹幕分组不受影响。测试：`TestIsDanmakuSub`、`TestMovieHasChineseSubExcludesDanmaku`。
+2. **弹幕进入「校时间轴」列表**：电影卡片与剧集弹窗的校时间轴弹窗直接遍历全部字幕（`ListItemMovie.vue:84`、`DialogTVDetail.vue:91`），后端 `fix_timeline` 接口无校验。对弹幕做时间轴校准无意义且会改写弹幕文件。过滤点可放前端（与分组同口径），也可在接口层拒绝。**已实施（2026-12-14）**：入口改在字幕列表抽屉 `PanelSubtitleList.vue`，弹幕分组隐藏校时按钮（`v-if="group.key !== 'danmaku'"`）；接口 `FixSubtitleTimeline` 按 `IsDanmakuSub` 拒绝。
 3. **预览播放器自动挂载第一个字幕**：`BtnDialogPreviewVideo` 打开时默认 `selectedSub = subtitleUrlList[0]`（`BtnDialogPreviewVideo.vue:158`），弹幕若排在第一位会被当普通字幕加载；Artplayer 把 ASS 降级为 WebVTT，`\move` 定位丢失，表现为满屏静态字。选字幕弹窗同样未分组。
 4. **与「跳过中文视频」天然正交**：`SkipChineseMovie` / `SkipChineseSeries` 会整体跳过国产剧的字幕下载（`moviehelper.go:130`、`seriesHelper.go:160`），而弹幕的目标内容恰多为国产剧/番剧——弹幕线不受该开关约束，也不应影响它。
 5. **前端 n/m 统计口径**：剧集卡片的「已匹配/总数」原先 = 有 ≥1 个字幕文件的集数（`ListItemTV.vue:61`），弹幕计入其中；后端 `SeriesAllEpsAndSubtitles`（`pkg/search/search.go:219`）只做前缀 + 扩展名匹配，不分语言、不分弹幕。
@@ -150,12 +164,12 @@
 ## 9. 待定事项
 
 1. **统计口径**：已决——2026-12-08 前端「已匹配」统计改为排除弹幕（见 8.3-5），后端 `SeriesAllEpsAndSubtitles` 未动。
-2. **校时间轴**：弹幕是否应从「校时间轴」列表中过滤掉？（仅弹幕的视频/集已不再显示校时间轴入口；但混合存在时，弹幕文件仍出现在校时间轴弹窗列表里，此条仍待定）
-3. **弹幕下载**：是否要在 SubHUB 内实现弹幕下载？若要，先支持哪些源（建议从接口最简单、无签名的源起步），以及是否需要独立的「弹幕」开关与命名策略。
+2. **校时间轴**：已决并实施（2026-12-14）——字幕列表抽屉的弹幕分组隐藏校时按钮，`POST /v1/subtitles/fix_timeline` 按 `IsDanmakuSub` 拒绝（见 8.3-2）。
+3. **弹幕下载**：已决（2026-12-14）——在搜索功能里做弹幕搜索与下载，MVP 只做腾讯源，站点开关放「配置中心 → 连接与集成 → 字幕搜索站点」子分组；详见 [danmaku-search-design.md](danmaku-search-design.md)。
 4. **来源展示**：是否需要在字幕列表里展示弹幕来源（由文件名 ProviderId 反推）。
-5. **后端口径修正（8.3-1）**：已决——2026-12-08 实施「弹幕不算已匹配中文字幕」的后端判定（见 8.3-1），自动补字幕链路已生效；n/m 统计走的 `SeriesAllEpsAndSubtitles` 未改动，弹幕目前仍计入统计（即 1 仍待定）。
+5. **后端口径修正（8.3-1）**：已决——电影侧与入库自动翻译的「已有中文字幕」判定均已排除弹幕；**剧集侧不存在该判定**（已随 nocrawl 删除），没有需要修正的对象（见 §8.0）。n/m 统计走的 `SeriesAllEpsAndSubtitles` 未改动，弹幕目前仍计入统计（即 1 仍待定）。
 6. **预览默认字幕**：预览播放器是否应默认挑非弹幕字幕、选字幕弹窗是否按「字幕 / 弹幕」分组？
-7. **共存策略**：若做下载，是否沿用 `<视频名>.chs[<ProviderId>_danmu].ass` 命名（与 Emby danmuplus 共存互认，推荐），还是另立命名。
+7. **共存策略**：已决（2026-12-14）——沿用 `<视频名>.chs[<ProviderId>_danmu].ass`，与 Emby danmuplus 共存互认；只落 ASS，不落 sidecar XML。
 
 ## 10. 参考
 

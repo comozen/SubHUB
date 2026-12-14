@@ -173,6 +173,11 @@ func (cb *ControllerBase) FixSubtitleTimeline(c *gin.Context) {
 		err = fmt.Errorf("subtitle file not exist: %s", req.SubFPath)
 		return
 	}
+	// 弹幕不参与时间轴校准，校准会改写弹幕内容并破坏 \move 定位
+	if sub_helper.IsDanmakuSub(req.SubFPath) {
+		err = fmt.Errorf("danmaku file does not support timeline fix: %s", req.SubFPath)
+		return
+	}
 
 	// 同一字幕已有排队或执行中的任务时直接复用，避免重复排队
 	var active models.TaskRecord

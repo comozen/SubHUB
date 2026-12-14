@@ -66,6 +66,7 @@
               <q-item-section v-else side class="csf-drawer-row__ops">
                 <div class="csf-drawer-row__actions">
                   <q-btn
+                    v-if="group.key !== 'danmaku'"
                     :icon="fixState(item).icon"
                     :color="fixState(item).color"
                     :disable="fixState(item).status === 'pending'"

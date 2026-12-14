@@ -166,6 +166,11 @@ func (s *SubFormatChanger) autoDetectMSeriesThenChangeTo(outStruct *RenameResult
 // autoDetectAndChange 自动检测命名格式，然后修改至目标的命名格式
 func (s *SubFormatChanger) autoDetectAndChange(outStruct *RenameResults, fitSubName string, desFormatter common.FormatterName) {
 
+	// 弹幕命名固定为 <视频名无后缀>.chs[<ProviderId>_danmu].ass，不参与命名格式转换
+	if sub_helper.IsDanmakuSub(fitSubName) {
+		return
+	}
+
 	for _, formatter := range s.formatter {
 
 		// true,   ,  ./../../TestData/sub_format_changer/test/movie_org_emby/AAA/AAA.chinese(简英,subhd).ass, 未知语言,   ,

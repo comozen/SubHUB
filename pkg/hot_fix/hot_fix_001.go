@@ -144,6 +144,10 @@ func (h HotFix001) fixSeries(seriesRootDir string) (OutStruct001, error) {
 		}
 		// 判断是否是符合要求
 		for _, fitSubName := range seriesSubFiles {
+			// 弹幕命名固定，改名会丢掉 danmu 标识
+			if sub_helper.IsDanmakuSub(fitSubName) {
+				continue
+			}
 			bFix, _, newSubFileName := old.IsOldVersionSubPrefixName(fitSubName)
 			if bFix == false {
 				continue
