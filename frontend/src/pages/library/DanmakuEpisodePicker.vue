@@ -102,7 +102,8 @@ const submit = async () => {
   align-items: center;
   justify-content: space-between;
   gap: var(--csf-space-3);
-  padding: var(--csf-space-2) var(--csf-space-3);
+  /* 水平内边距与下方剧集行(.csf-drawer-row)一致，使已选计数与集标题左对齐 */
+  padding: var(--csf-space-2) var(--csf-space-5);
 }
 
 .danmaku-picker__count {
