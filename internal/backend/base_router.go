@@ -88,6 +88,7 @@ func InitRouter(
 
 		GroupV1.GET("/settings", cbV1.SettingsHandler)
 		GroupV1.PUT("/settings", cbV1.SettingsHandler)
+		GroupV1.POST("/settings/generate-api-key", cbV1.GenerateApiKeyHandler)
 
 		GroupV1.GET("/video/list/refresh-status", cbV1.RefreshVideoListStatusHandler)
 

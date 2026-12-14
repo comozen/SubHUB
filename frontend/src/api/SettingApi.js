@@ -6,5 +6,7 @@ class SettingApi extends BaseApi {
   patchUpdate = (data) => this.http('/v1/settings', data, 'PATCH');
 
   update = (data) => this.http('/v1/settings', data, 'PUT');
+
+  generateApiKey = () => this.http('/v1/settings/generate-api-key', {}, 'POST');
 }
 export default new SettingApi();

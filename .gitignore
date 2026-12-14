@@ -25,6 +25,7 @@ TestData/*
 /CustomPort
 /devdata/
 /tmp/
+/docs/
 **/__pycache__/
 *.pyc
 /.workbuddy/

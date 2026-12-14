@@ -77,3 +77,9 @@ func (cb *ControllerBase) SettingsHandler(c *gin.Context) {
 		c.JSON(http.StatusNoContent, backend.ReplyCommon{Message: "Settings Request.Method Error"})
 	}
 }
+
+// GenerateApiKeyHandler 生成新的外部 API 访问密钥（google/uuid，crypto/rand）。
+// 只返回不落地：前端写进 settings 后随 PUT /settings 保存生效。
+func (cb *ControllerBase) GenerateApiKeyHandler(c *gin.Context) {
+	c.JSON(http.StatusOK, gin.H{"key": pkg.GenerateAccessToken()})
+}

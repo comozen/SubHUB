@@ -37,6 +37,8 @@
 <script setup>
 import { toRefs } from '@vueuse/core';
 import CopyToClipboardBtn from 'components/CopyToClipboardBtn';
+import SettingApi from 'src/api/SettingApi';
+import { SystemMessage } from 'src/utils/message';
 import { formModel } from 'pages/settings/use-settings';
 
 const { experimental_function: form } = toRefs(formModel);
@@ -46,16 +48,13 @@ const apiKeyDocUrl = [
   'ApiKey%E8%AE%BE%E8%AE%A1/ApiKey%E8%AE%BE%E8%AE%A1.md',
 ].join('');
 
-const generateUuid = () =>
-  'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
-    // eslint-disable-next-line no-bitwise
-    const r = (Math.random() * 16) | 0;
-    // eslint-disable-next-line no-bitwise
-    const v = c === 'x' ? (r & 0x3) | 0x8 : r;
-    return v.toString(16);
-  });
-
-const generateApiKey = () => {
-  formModel.experimental_function.api_key_settings.key = generateUuid();
+// 密钥由后端用 crypto/rand 生成，前端不再自己拼 UUID
+const generateApiKey = async () => {
+  const [res, err] = await SettingApi.generateApiKey();
+  if (err !== null) {
+    SystemMessage.error(err.message);
+    return;
+  }
+  formModel.experimental_function.api_key_settings.key = res.key;
 };
 </script>

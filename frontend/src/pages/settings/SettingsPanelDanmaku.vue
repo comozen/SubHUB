@@ -16,12 +16,10 @@
             <div class="csf-field-row__hint">勾选的站点参与搜索与下载；同一站下载排队、不同站并行。</div>
           </div>
 
-          <div v-for="src in danmaku.sources" :key="src.name" class="danmaku-settings__row">
-            <div class="csf-field-row__label">
+          <div class="danmaku-settings__sources">
+            <div v-for="src in danmaku.sources" :key="src.name" class="danmaku-settings__source">
               <div class="csf-field-row__title">{{ src.name }}</div>
-            </div>
-            <div class="csf-field-row__control csf-field-row__control--inline">
-              <q-toggle v-model="src.enable" />
+              <q-toggle v-model="src.enable" dense />
             </div>
           </div>
         </div>
@@ -119,6 +117,43 @@ const speedRules = [(v) => (Number.isFinite(v) && v >= 1) || '最小 1 秒'];
 
 .danmaku-settings__ass {
   margin-top: var(--csf-space-3);
+}
+
+/* 来源：一行 5 个紧凑卡片，窄屏降列数 */
+.danmaku-settings__sources {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--csf-space-2);
+}
+
+.danmaku-settings__source {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--csf-space-2);
+  min-width: 0;
+  padding: var(--csf-space-2) var(--csf-space-3);
+  border: 1px solid var(--csf-border);
+  border-radius: var(--csf-radius-sm);
+  background: var(--csf-surface);
+}
+
+.danmaku-settings__source .csf-field-row__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 1023px) {
+  .danmaku-settings__sources {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 599px) {
+  .danmaku-settings__sources {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 /* 来源子项：标签 | 开关，开关贴右，与父行开关对齐 */

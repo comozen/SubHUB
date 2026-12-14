@@ -199,6 +199,7 @@ useSettings();
   padding: var(--csf-space-2) var(--csf-space-6);
   border-radius: var(--csf-radius-sm);
   color: var(--csf-text-secondary);
+  transition: background-color 0.2s ease;
 }
 
 .settings-tabs :deep(.q-tab:hover) {
@@ -213,6 +214,13 @@ useSettings();
 .settings-tabs :deep(.q-tab--active) {
   color: var(--csf-primary);
   background: var(--csf-primary-soft);
+}
+
+/* 当前 tab 悬停时背景加深一档、文字保持主色（:hover 比 --active 多一个伪类，
+   不显式写回主色会被上面的通用 hover 文字色压成深色） */
+.settings-tabs :deep(.q-tab--active:hover) {
+  color: var(--csf-primary);
+  background: var(--csf-primary-soft-strong);
 }
 
 /* 图标与文字居中：Quasar 会给图标后的文字额外加 8px padding，与图标自身的
