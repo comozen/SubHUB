@@ -1,31 +1,32 @@
 <template>
   <div class="csf-field-group">
-    <div class="csf-field-row">
+    <div class="csf-field-row csf-field-row--toggle">
       <div class="csf-field-row__label">
         <div class="csf-field-row__title">启用弹幕搜索</div>
-        <div class="csf-field-row__hint">开启后在搜索面板向已勾选的站点并发搜索弹幕，按站返回最佳匹配。</div>
+        <div class="csf-field-row__hint">开启后在搜索面板向已勾选站点并发搜索弹幕，按站返回最佳匹配。</div>
       </div>
-      <div class="csf-field-row__control">
+      <div class="csf-field-row__control csf-field-row__control--inline">
         <q-toggle v-model="danmaku.enabled" />
       </div>
-    </div>
 
-    <template v-if="danmaku.enabled">
-      <div class="csf-field-row">
-        <div class="csf-field-row__label">
-          <div class="csf-field-row__title">弹幕来源</div>
-          <div class="csf-field-row__hint">勾选的站点参与搜索与下载；同一站下载排队、不同站并行。</div>
+      <div v-if="danmaku.enabled" class="csf-field-row__extra">
+        <div class="csf-field-sub">
+          <div class="danmaku-settings__subhead">
+            <div class="csf-field-row__title">弹幕来源</div>
+            <div class="csf-field-row__hint">勾选的站点参与搜索与下载；同一站下载排队、不同站并行。</div>
+          </div>
+
+          <div v-for="src in danmaku.sources" :key="src.name" class="danmaku-settings__row">
+            <div class="csf-field-row__label">
+              <div class="csf-field-row__title">{{ src.name }}</div>
+            </div>
+            <div class="csf-field-row__control csf-field-row__control--inline">
+              <q-toggle v-model="src.enable" />
+            </div>
+          </div>
         </div>
       </div>
-      <div v-for="src in danmaku.sources" :key="src.name" class="csf-field-row">
-        <div class="csf-field-row__label">
-          <div class="csf-field-row__title">{{ src.name }}</div>
-        </div>
-        <div class="csf-field-row__control">
-          <q-toggle v-model="src.enable" />
-        </div>
-      </div>
-    </template>
+    </div>
   </div>
 </template>
 
@@ -50,3 +51,26 @@ if (!formModel.danmaku_settings) {
 
 const { danmaku_settings: danmaku } = toRefs(formModel);
 </script>
+
+<style scoped lang="scss">
+.danmaku-settings__subhead {
+  display: grid;
+  gap: var(--csf-space-1);
+}
+
+/* 来源子项：标签 | 开关，开关贴右，与父行开关对齐 */
+.danmaku-settings__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--csf-field-gap);
+  min-width: 0;
+}
+
+.danmaku-settings__row .csf-field-row__control {
+  width: auto;
+  max-width: none;
+  justify-self: end;
+  justify-content: flex-end;
+}
+</style>
