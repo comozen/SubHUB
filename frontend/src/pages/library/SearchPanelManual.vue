@@ -8,30 +8,25 @@
     <div v-if="error" class="sub-search-panel__empty text-negative">{{ error }}</div>
     <div v-else-if="!loading && sites.length === 0" class="sub-search-panel__empty text-muted">{{ emptyText }}</div>
 
-    <q-list v-else separator>
-      <q-item v-for="site in sites" :key="site.url">
-        <q-item-section class="sub-search-panel__site">
-          <div class="sub-search-panel__site-name">{{ site.domain }}</div>
-        </q-item-section>
-
-        <q-item-section>
-          <div class="sub-search-panel__keywords">
-            <a
-              v-for="keyword in keyWords"
-              :key="keyword"
-              class="sub-search-panel__keyword csf-chip"
-              :href="getSearchUrl(site.url, keyword)"
-              :title="`在 ${site.domain} 搜索「${keyword}」`"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <span>{{ keyword }}</span>
-              <q-icon name="open_in_new" size="14px" />
-            </a>
-          </div>
-        </q-item-section>
-      </q-item>
-    </q-list>
+    <div v-else class="sub-search-panel__sites">
+      <div v-for="site in sites" :key="site.url" class="sub-search-panel__card">
+        <div class="sub-search-panel__site-name" :title="site.domain">{{ site.shortName }}</div>
+        <div class="sub-search-panel__keywords">
+          <a
+            v-for="keyword in keyWords"
+            :key="keyword"
+            class="sub-search-panel__keyword csf-chip"
+            :href="getSearchUrl(site.url, keyword)"
+            :title="`在 ${site.domain} 搜索「${keyword}」`"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <span>{{ keyword }}</span>
+            <q-icon name="open_in_new" size="14px" />
+          </a>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -64,7 +59,14 @@ const getSearchUrl = (url, keyword) => {
   return url + encodeURIComponent(keyword);
 };
 
-const sites = computed(() => (searchInfo.value?.search_url ?? []).map((url) => ({ url, domain: getDomain(url) })));
+const sites = computed(() =>
+  (searchInfo.value?.search_url ?? []).map((url) => {
+    const domain = getDomain(url);
+    // 去掉 TLD 后缀（subhd.me → subhd），左列不预留宽空间
+    const shortName = domain.includes('.') ? domain.split('.').slice(0, -1).join('.') : domain;
+    return { url, domain, shortName };
+  })
+);
 const keyWords = computed(() => (searchInfo.value?.key_words ?? []).filter((item) => item?.trim()));
 const emptyText = computed(
   () =>
@@ -118,23 +120,36 @@ onMounted(() => {
   text-align: center;
 }
 
-.sub-search-panel__site {
-  flex: 0 0 168px;
-  width: 168px;
+/* 与弹幕搜索同款卡片行：左域名（不预留宽列）+ 右关键词胶囊换行 */
+.sub-search-panel__sites {
+  display: grid;
+  gap: var(--csf-space-3);
+}
+
+.sub-search-panel__card {
+  display: flex;
+  align-items: center;
+  gap: var(--csf-space-4);
+  padding: var(--csf-space-3) var(--csf-space-4);
+  border: 1px solid var(--csf-border-subtle);
+  border-radius: var(--csf-radius-md);
+  background: var(--csf-surface);
+  min-width: 0;
 }
 
 .sub-search-panel__site-name {
-  font-size: 14px;
+  flex: 0 0 auto;
+  font-size: 15px;
   font-weight: 700;
-  line-height: 1.5;
   color: var(--csf-text);
-  word-break: break-all;
 }
 
 .sub-search-panel__keywords {
+  flex: 1 1 auto;
   display: flex;
   flex-wrap: wrap;
   gap: var(--csf-space-2);
+  min-width: 0;
 }
 
 /* 胶囊视觉复用全局 .csf-chip；这里只留截断相关 */
@@ -149,15 +164,10 @@ onMounted(() => {
 }
 
 @media (max-width: 599px) {
-  .sub-search-panel__site {
-    flex: 0 0 auto;
-    width: auto;
-    padding-bottom: var(--csf-space-1);
-  }
-
-  .sub-search-panel :deep(.q-item) {
+  .sub-search-panel__card {
     flex-direction: column;
     align-items: stretch;
+    gap: var(--csf-space-2);
   }
 }
 </style>
