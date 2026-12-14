@@ -306,6 +306,40 @@ a {
   font-size: 18px;
 }
 
+/* 关键词 / 弹幕下载共用胶囊：浅主色底 + 主色字 + 全圆角，hover 加深、聚焦描边。
+   字幕搜索关键词与弹幕下载按钮同一视觉，仅图标不同。 */
+.csf-chip,
+.q-btn.csf-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--csf-space-1);
+  min-height: 32px;
+  padding: 0 var(--csf-space-3);
+  border-radius: 999px;
+  background: var(--csf-primary-soft);
+  color: var(--csf-primary);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.csf-chip:hover,
+.q-btn.csf-chip:hover {
+  background: var(--csf-primary-soft-strong);
+}
+
+.csf-chip:focus-visible,
+.q-btn.csf-chip:focus-visible {
+  outline: none;
+  box-shadow: var(--csf-shadow-focus-ring);
+}
+
+.q-btn.csf-chip .q-icon,
+.q-btn.csf-chip .q-spinner {
+  font-size: 14px;
+}
+
 /* 这一级按钮的图标/加载圈到文字的间距统一成 6px：
    Quasar 默认非 dense 给 12px、dense 给 6px，同级按钮并排时会看出差 */
 .q-btn.csf-btn-soft .on-left,

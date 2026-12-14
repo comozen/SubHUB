@@ -21,12 +21,10 @@
           <q-btn
             icon="download"
             label="下载"
-            color="primary"
-            flat
             dense
             no-caps
             size="sm"
-            class="danmaku-search__site-dl csf-btn-soft"
+            class="danmaku-search__site-dl csf-chip"
             :loading="downloading === s.provider_id"
             :disable="!!downloading"
             @click="onSiteDownload(s)"

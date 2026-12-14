@@ -19,7 +19,7 @@
             <a
               v-for="keyword in keyWords"
               :key="keyword"
-              class="sub-search-panel__keyword"
+              class="sub-search-panel__keyword csf-chip"
               :href="getSearchUrl(site.url, keyword)"
               :title="`在 ${site.domain} 搜索「${keyword}」`"
               target="_blank"
@@ -137,31 +137,9 @@ onMounted(() => {
   gap: var(--csf-space-2);
 }
 
-/* 关键字统一成同尺寸胶囊：浅主色底 + 主色字，悬停/聚焦同一套描边反馈 */
+/* 胶囊视觉复用全局 .csf-chip；这里只留截断相关 */
 .sub-search-panel__keyword {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--csf-space-1);
   max-width: 100%;
-  min-height: 32px;
-  padding: 0 var(--csf-space-3);
-  border-radius: 999px;
-  background: var(--csf-primary-soft);
-  color: var(--csf-primary);
-  font-size: 13px;
-  font-weight: 600;
-  text-decoration: none;
-  transition: background-color 0.2s ease, box-shadow 0.2s ease;
-}
-
-.sub-search-panel__keyword:hover {
-  background: var(--csf-primary-soft-strong);
-  box-shadow: var(--csf-shadow-focus-ring);
-}
-
-.sub-search-panel__keyword:focus-visible {
-  outline: none;
-  box-shadow: var(--csf-shadow-focus-ring);
 }
 
 .sub-search-panel__keyword span {
