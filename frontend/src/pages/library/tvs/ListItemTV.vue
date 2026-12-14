@@ -9,13 +9,19 @@
       <div class="tv-card__title text-ellipsis-line-2" :title="data.name">{{ data.name }}</div>
 
       <div class="tv-card__footer">
-        <div class="tv-card__detail-trigger" title="点击查看剧集与字幕">
-          <dialog-t-v-detail :data="detailInfo" :disabled="totalVideoCount === 0" @changed="getDetailInfo">
-            <div class="tv-card__count" :class="{ 'has-subtitle': totalVideoCount > 0 }">
-              <q-icon name="video_library" size="16px" />
-              <span class="tv-card__count-text">{{ totalVideoCount > 0 ? '剧集列表' : '无剧集' }}</span>
-            </div>
-          </dialog-t-v-detail>
+        <div class="tv-card__meta">
+          <div class="tv-card__detail-trigger" title="点击查看剧集与字幕">
+            <dialog-t-v-detail :data="detailInfo" :disabled="totalVideoCount === 0" @changed="getDetailInfo">
+              <div class="tv-card__count" :class="{ 'has-subtitle': totalVideoCount > 0 }">
+                <q-icon name="video_library" size="16px" />
+                <span class="tv-card__count-text">{{ totalVideoCount > 0 ? '剧集列表' : '无剧集' }}</span>
+              </div>
+            </dialog-t-v-detail>
+          </div>
+
+          <div class="tv-card__meta-actions">
+            <btn-dialog-search-subtitle :path="firstEpisodePath" :disable="!firstEpisodePath" />
+          </div>
         </div>
 
         <div class="tv-card__upload" @click.stop>
@@ -30,6 +36,7 @@
 import { computed, onMounted, ref, watch } from 'vue';
 import DialogTVDetail from 'pages/library/tvs/DialogTVDetail';
 import BtnUploadMultipleForTv from 'pages/library/tvs/BtnUploadMultipleForTv';
+import BtnDialogSearchSubtitle from 'pages/library/BtnDialogSearchSubtitle';
 import LibraryApi from 'src/api/LibraryApi';
 import { getUrl, subtitleUploadList } from 'pages/library/use-library';
 
@@ -59,6 +66,9 @@ const getDetailInfo = async () => {
 };
 
 const totalVideoCount = computed(() => detailInfo.value?.one_video_info?.length ?? 0);
+
+// 剧集级搜索入口默认落到首集；其他集在剧集详情里逐集搜
+const firstEpisodePath = computed(() => detailInfo.value?.one_video_info?.[0]?.video_f_path ?? '');
 
 watch(subtitleUploadList, (val, oldValue) => {
   if (
@@ -125,6 +135,20 @@ onMounted(() => {
   display: grid;
   gap: 8px;
   margin-top: auto;
+}
+
+/* 与电影卡 meta 行同构：状态胶囊在左，搜索入口靠右 */
+.tv-card__meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tv-card__meta-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
 }
 
 /* 状态胶囊本身就是入口：点击打开剧集详情；只占胶囊自身的宽度 */
