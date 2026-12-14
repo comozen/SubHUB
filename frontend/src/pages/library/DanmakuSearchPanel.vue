@@ -208,9 +208,10 @@ onMounted(() => {
 }
 
 .danmaku-search__site-side {
-  /* 固定宽 + 内容居中：下载胶囊与无匹配文字中心落在同一竖线 */
-  flex: 0 0 96px;
-  width: 96px;
+  /* 列宽=下载胶囊宽(24 padding+14 icon+4 gap+26 文字)，胶囊右缘即卡片右内边距，
+     与左侧 padding 一致；无匹配在列内居中，与胶囊中心同一竖线 */
+  flex: 0 0 68px;
+  width: 68px;
   display: flex;
   align-items: center;
   justify-content: center;
