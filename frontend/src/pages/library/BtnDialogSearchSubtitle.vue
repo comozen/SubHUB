@@ -16,6 +16,7 @@
       <q-card-section class="sub-search__header">
         <div class="sub-search__heading">
           <div class="sub-search__title">搜索</div>
+          <div class="sub-search__subtitle">字幕关键字在新标签页搜索；弹幕向已开启站点匹配并下载</div>
         </div>
         <q-btn icon="close" flat round dense class="csf-icon-btn--md" v-close-popup title="关闭" />
       </q-card-section>
@@ -99,6 +100,13 @@ const openPicker = ({ providerId, candidate, siteName }) => {
   font-weight: 700;
   line-height: 1.4;
   color: var(--csf-text);
+}
+
+.sub-search__subtitle {
+  margin-top: var(--csf-space-1);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--csf-text-muted);
 }
 
 .sub-search__body {
