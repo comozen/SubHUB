@@ -33,6 +33,12 @@ func (cb *ControllerBase) SearchDanmaku(c *gin.Context) {
 		return
 	}
 
+	ds := settings.Get().Danmaku
+	if ds == nil || !ds.Enabled {
+		c.JSON(http.StatusOK, map[string]interface{}{"error": "弹幕搜索未启用"})
+		return
+	}
+
 	keywords := danmakuKeywords(req.VideoFPath, req.IsMovie)
 	ts := danmaku.NewTencentSource(cb.log)
 	var candidates []danmaku.SearchCandidate
@@ -81,6 +87,10 @@ func (cb *ControllerBase) DownloadDanmaku(c *gin.Context) {
 	}
 	if !pkg.IsFile(req.VideoFPath) {
 		err = fmt.Errorf("video file not exist: %s", req.VideoFPath)
+		return
+	}
+	if ds := settings.Get().Danmaku; ds == nil || !ds.Enabled {
+		err = fmt.Errorf("danmaku not enabled")
 		return
 	}
 	if req.CandidateID == "" || req.EpisodeID == "" {
