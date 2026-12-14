@@ -7,28 +7,33 @@
 
     <div v-if="sites.length > 0" class="danmaku-search__sites">
       <div v-for="s in sites" :key="s.provider_id" class="danmaku-search__site">
-        <div class="danmaku-search__site-name">{{ s.name }}</div>
-        <template v-if="s.candidate">
-          <div class="danmaku-search__site-title" :title="s.candidate.Title">
-            {{ s.candidate.Title }}<span v-if="s.candidate.Year > 0"> ({{ s.candidate.Year }})</span>
+        <div class="danmaku-search__site-main">
+          <div class="danmaku-search__site-name">{{ s.name }}</div>
+          <div v-if="s.candidate" class="danmaku-search__site-info">
+            <span class="danmaku-search__site-title" :title="s.candidate.Title">
+              {{ s.candidate.Title }}<span v-if="s.candidate.Year > 0"> ({{ s.candidate.Year }})</span>
+            </span>
+            <span
+              class="danmaku-search__site-score"
+              :class="{ 'danmaku-search__site-score--high': s.candidate.Score >= 0.8 }"
+            >
+              置信度 {{ Math.round(s.candidate.Score * 100) }}%
+            </span>
           </div>
-          <div
-            class="danmaku-search__site-score"
-            :class="{ 'danmaku-search__site-score--high': s.candidate.Score >= 0.8 }"
-          >
-            置信度 {{ Math.round(s.candidate.Score * 100) }}%
-          </div>
+        </div>
+        <div class="danmaku-search__site-side">
           <q-btn
+            v-if="s.candidate"
             icon="download"
             label="下载"
             no-caps
-            class="danmaku-search__site-dl csf-chip"
+            class="csf-chip"
             :loading="downloading === s.provider_id"
             :disable="!!downloading"
             @click="onSiteDownload(s)"
           />
-        </template>
-        <div v-else class="danmaku-search__site-none">{{ s.error ? '搜索失败' : '无匹配' }}</div>
+          <span v-else class="danmaku-search__site-none">{{ s.error ? '搜索失败' : '无匹配' }}</span>
+        </div>
       </div>
     </div>
 
@@ -145,38 +150,55 @@ onMounted(() => {
   color: var(--csf-text-muted);
 }
 
-/* 按站分列：左对齐等宽列，窄屏自动换行 */
+/* 按站纵向卡片行：左 站名+匹配信息，右 下载/无匹配 */
 .danmaku-search__sites {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  gap: var(--csf-space-4);
+  gap: var(--csf-space-3);
 }
 
 .danmaku-search__site {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--csf-space-3);
+  padding: var(--csf-space-3) var(--csf-space-4);
+  border: 1px solid var(--csf-border-subtle);
+  border-radius: var(--csf-radius-md);
+  background: var(--csf-surface);
+  min-width: 0;
+}
+
+.danmaku-search__site-main {
+  display: grid;
+  gap: 4px;
   min-width: 0;
 }
 
 .danmaku-search__site-name {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 700;
   color: var(--csf-text);
 }
 
+.danmaku-search__site-info {
+  display: flex;
+  align-items: center;
+  gap: var(--csf-space-3);
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
 .danmaku-search__site-title {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--csf-text-secondary);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  max-width: 100%;
 }
 
 .danmaku-search__site-score {
-  font-size: 12px;
+  flex: 0 0 auto;
+  font-size: 14px;
   color: var(--csf-text-muted);
 }
 
@@ -185,14 +207,15 @@ onMounted(() => {
   font-weight: 600;
 }
 
-.danmaku-search__site-none {
-  font-size: 13px;
-  color: var(--csf-text-subtle);
+.danmaku-search__site-side {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
 }
 
-.danmaku-search__site-dl {
-  align-self: flex-start;
-  margin-top: 2px;
+.danmaku-search__site-none {
+  font-size: 14px;
+  color: var(--csf-text-subtle);
 }
 
 .danmaku-search__result {
@@ -204,8 +227,8 @@ onMounted(() => {
 }
 
 @media (max-width: 599px) {
-  .danmaku-search__sites {
-    grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+  .danmaku-search__site {
+    padding: var(--csf-space-3);
   }
 }
 </style>
