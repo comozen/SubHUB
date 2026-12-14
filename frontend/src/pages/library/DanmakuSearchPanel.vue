@@ -166,6 +166,11 @@ onMounted(() => {
   border-radius: var(--csf-radius-md);
   background: var(--csf-surface);
   min-width: 0;
+  transition: border-color 0.2s ease;
+}
+
+.danmaku-search__site:hover {
+  border-color: var(--csf-primary-ring);
 }
 
 .danmaku-search__site-main {

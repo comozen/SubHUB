@@ -135,6 +135,11 @@ onMounted(() => {
   border-radius: var(--csf-radius-md);
   background: var(--csf-surface);
   min-width: 0;
+  transition: border-color 0.2s ease;
+}
+
+.sub-search-panel__card:hover {
+  border-color: var(--csf-primary-ring);
 }
 
 .sub-search-panel__site-name {
