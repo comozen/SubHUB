@@ -79,20 +79,25 @@ const search = async () => {
   taskResult.value = null;
   searched.value = true;
 
-  const [data, err] = await LibraryApi.searchDanmaku({
-    video_f_path: props.path,
-    is_movie: props.isMovie,
-  });
-  searching.value = false;
-  if (err) {
-    error.value = `搜索失败：${err.message}`;
-    return;
+  try {
+    const [data, err] = await LibraryApi.searchDanmaku({
+      video_f_path: props.path,
+      is_movie: props.isMovie,
+    });
+    searching.value = false;
+    if (err) {
+      error.value = `搜索失败：${err.message}`;
+      return;
+    }
+    if (data?.error) {
+      error.value = data.error;
+      return;
+    }
+    candidates.value = data?.candidates ?? [];
+  } catch (e) {
+    searching.value = false;
+    error.value = `搜索异常：${e.message}`;
   }
-  if (data?.error) {
-    error.value = data.error;
-    return;
-  }
-  candidates.value = data?.candidates ?? [];
 };
 
 const download = async (c) => {
