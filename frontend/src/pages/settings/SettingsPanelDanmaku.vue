@@ -25,6 +25,60 @@
             </div>
           </div>
         </div>
+
+        <div class="csf-field-sub danmaku-settings__ass">
+          <div class="danmaku-settings__subhead">
+            <div class="csf-field-row__title">弹幕样式</div>
+            <div class="csf-field-row__hint">字体固定黑体；以下为 ASS 渲染参数。</div>
+          </div>
+
+          <div class="danmaku-settings__row">
+            <div class="csf-field-row__label">
+              <div class="csf-field-row__title">字号</div>
+              <div class="csf-field-row__hint">默认 60，最小 25。</div>
+            </div>
+            <div class="csf-field-row__control">
+              <q-input v-model.number="danmaku.ass.font_size" type="number" standout dense :rules="fontSizeRules" />
+            </div>
+          </div>
+
+          <div class="danmaku-settings__row">
+            <div class="csf-field-row__label">
+              <div class="csf-field-row__title">透明度</div>
+              <div class="csf-field-row__hint">0.0~1.0，默认 1 不透明。</div>
+            </div>
+            <div class="csf-field-row__control">
+              <q-input
+                v-model.number="danmaku.ass.text_opacity"
+                type="number"
+                step="0.1"
+                standout
+                dense
+                :rules="opacityRules"
+              />
+            </div>
+          </div>
+
+          <div class="danmaku-settings__row">
+            <div class="csf-field-row__label">
+              <div class="csf-field-row__title">行数</div>
+              <div class="csf-field-row__hint">默认 5；0 为全屏，半屏约 9。</div>
+            </div>
+            <div class="csf-field-row__control">
+              <q-input v-model.number="danmaku.ass.line_count" type="number" standout dense :rules="lineCountRules" />
+            </div>
+          </div>
+
+          <div class="danmaku-settings__row">
+            <div class="csf-field-row__label">
+              <div class="csf-field-row__title">移动速度</div>
+              <div class="csf-field-row__hint">滚动全程秒数，默认 8。</div>
+            </div>
+            <div class="csf-field-row__control">
+              <q-input v-model.number="danmaku.ass.speed" type="number" standout dense :rules="speedRules" />
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -44,18 +98,27 @@ if (!formModel.danmaku_settings) {
       { name: '爱奇艺', enable: false },
       { name: '芒果TV', enable: false },
     ],
-    ass: { font: '黑体', font_size: 60, line_count: 15, speed: 8, text_opacity: 1.0 },
+    ass: { font_size: 60, line_count: 5, speed: 8, text_opacity: 1.0 },
     min_score: 0.9,
   };
 }
 
 const { danmaku_settings: danmaku } = toRefs(formModel);
+
+const fontSizeRules = [(v) => (Number.isFinite(v) && v >= 25) || '最小 25'];
+const opacityRules = [(v) => (Number.isFinite(v) && v > 0 && v <= 1) || '0.0~1.0'];
+const lineCountRules = [(v) => (Number.isFinite(v) && v >= 0) || '不能为负'];
+const speedRules = [(v) => (Number.isFinite(v) && v >= 1) || '最小 1 秒'];
 </script>
 
 <style scoped lang="scss">
 .danmaku-settings__subhead {
   display: grid;
   gap: var(--csf-space-1);
+}
+
+.danmaku-settings__ass {
+  margin-top: var(--csf-space-3);
 }
 
 /* 来源子项：标签 | 开关，开关贴右，与父行开关对齐 */
@@ -72,5 +135,9 @@ const { danmaku_settings: danmaku } = toRefs(formModel);
   max-width: none;
   justify-self: end;
   justify-content: flex-end;
+}
+
+.danmaku-settings__ass .danmaku-settings__row .csf-field-row__control {
+  width: 140px;
 }
 </style>

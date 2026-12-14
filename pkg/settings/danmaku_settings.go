@@ -13,8 +13,9 @@ type DanmakuSource struct {
 	Enable bool   `json:"enable"`
 }
 
+// AssSettings 弹幕 ASS 样式参数。字体固定黑体不开放；字号/透明度/行数/速度开放。
+// 行数 0 表示全屏（与上游 LineCount=0 回退 屏高/字号 一致），默认 5 行。
 type AssSettings struct {
-	Font      string  `json:"font"`
 	FontSize  int     `json:"font_size"`
 	LineCount int     `json:"line_count"`
 	Speed     int     `json:"speed"`
@@ -32,7 +33,7 @@ func NewDanmakuSettings() *DanmakuSettings {
 			{Name: "芒果TV", Enable: false},
 		},
 		ASS: AssSettings{
-			Font: "黑体", FontSize: 60, LineCount: 15, Speed: 8, Opacity: 1.0,
+			FontSize: 60, LineCount: 5, Speed: 8, Opacity: 1.0,
 		},
 		MinScore: 0.90,
 	}
@@ -49,9 +50,18 @@ func (d *DanmakuSettings) ensureDefaults() {
 		d.MinScore = 0.90
 	}
 	def := NewDanmakuSettings().ASS
-	if d.ASS.Font == "" { d.ASS.Font = def.Font }
-	if d.ASS.FontSize <= 0 { d.ASS.FontSize = def.FontSize }
-	if d.ASS.LineCount <= 0 { d.ASS.LineCount = def.LineCount }
-	if d.ASS.Speed <= 0 { d.ASS.Speed = def.Speed }
-	if d.ASS.Opacity <= 0 { d.ASS.Opacity = def.Opacity }
+	if d.ASS.FontSize <= 0 {
+		d.ASS.FontSize = def.FontSize
+	} else if d.ASS.FontSize < 25 {
+		d.ASS.FontSize = 25 // 上游 min 25
+	}
+	if d.ASS.LineCount < 0 {
+		d.ASS.LineCount = def.LineCount
+	}
+	if d.ASS.Speed <= 0 {
+		d.ASS.Speed = def.Speed
+	}
+	if d.ASS.Opacity <= 0 || d.ASS.Opacity > 1 {
+		d.ASS.Opacity = def.Opacity
+	}
 }

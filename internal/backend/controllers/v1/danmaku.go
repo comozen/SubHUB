@@ -252,9 +252,6 @@ func (cb *ControllerBase) runDanmakuDownload(recordID uint, providerID, candidat
 
 	converter := danmaku.NewASSConverter()
 	if ds := settings.Get().Danmaku; ds != nil {
-		if ds.ASS.Font != "" {
-			converter.FontName = ds.ASS.Font
-		}
 		if ds.ASS.FontSize > 0 {
 			converter.FontSize = ds.ASS.FontSize
 		}
@@ -264,6 +261,7 @@ func (cb *ControllerBase) runDanmakuDownload(recordID uint, providerID, candidat
 		if ds.ASS.Speed > 0 {
 			converter.ScrollSpeed = ds.ASS.Speed
 		}
+		converter.Opacity = ds.ASS.Opacity
 	}
 	assData, err := converter.Convert(result.Items)
 	if err != nil {
