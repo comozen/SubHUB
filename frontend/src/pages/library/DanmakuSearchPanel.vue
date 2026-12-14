@@ -161,6 +161,8 @@ onMounted(() => {
   align-items: center;
   justify-content: space-between;
   gap: var(--csf-space-3);
+  /* 与匹配行（站名+信息两行）等高，使右侧下载/无匹配在同一垂直中线 */
+  min-height: 72px;
   padding: var(--csf-space-3) var(--csf-space-4);
   border: 1px solid var(--csf-border-subtle);
   border-radius: var(--csf-radius-md);
