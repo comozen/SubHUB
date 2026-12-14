@@ -1,5 +1,6 @@
 <template>
   <div class="sub-search-panel">
+    <div class="sub-search-panel__heading">字幕搜索</div>
     <q-inner-loading :showing="loading">
       <q-spinner size="42px" color="primary" />
     </q-inner-loading>
@@ -97,15 +98,22 @@ onMounted(() => {
 <style scoped lang="scss">
 .sub-search-panel {
   position: relative;
-  min-height: 220px;
+  min-height: 48px;
+}
+
+.sub-search-panel__heading {
+  margin-bottom: var(--csf-space-3);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--csf-text);
 }
 
 .sub-search-panel__empty {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 220px;
-  padding: var(--csf-space-5);
+  min-height: 64px;
+  padding: var(--csf-space-3);
   font-size: 13px;
   text-align: center;
 }
@@ -116,10 +124,10 @@ onMounted(() => {
 }
 
 .sub-search-panel__site-name {
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 14px;
+  font-weight: 700;
   line-height: 1.5;
-  color: var(--csf-text-secondary);
+  color: var(--csf-text);
   word-break: break-all;
 }
 

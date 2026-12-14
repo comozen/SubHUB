@@ -1,21 +1,8 @@
 <template>
   <div class="danmaku-search">
-    <div class="danmaku-search__header">
-      <div class="danmaku-search__title">弹幕搜索</div>
-      <q-btn
-        icon="search"
-        label="搜索"
-        color="primary"
-        flat
-        dense
-        no-caps
-        size="sm"
-        :loading="searching"
-        :disable="searching || !!downloading"
-        @click="search"
-      />
-    </div>
+    <div class="danmaku-search__heading">弹幕搜索</div>
 
+    <div v-if="searching" class="danmaku-search__msg danmaku-search__msg--empty">搜索中…</div>
     <div v-if="error" class="danmaku-search__msg danmaku-search__msg--error">{{ error }}</div>
 
     <div v-if="sites.length > 0" class="danmaku-search__sites">
@@ -35,7 +22,7 @@
             dense
             no-caps
             size="sm"
-            class="danmaku-search__site-dl"
+            class="danmaku-search__site-dl csf-btn-soft"
             :loading="downloading === s.provider_id"
             :disable="!!downloading"
             @click="onSiteDownload(s)"
@@ -140,23 +127,11 @@ onMounted(() => {
 </script>
 
 <style scoped lang="scss">
-.danmaku-search {
-  margin-top: var(--csf-space-4);
-  padding-top: var(--csf-space-3);
-  border-top: 1px solid var(--csf-border);
-}
-
-.danmaku-search__header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--csf-space-3);
-}
-
-.danmaku-search__title {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--csf-text-secondary);
+.danmaku-search__heading {
+  margin-bottom: var(--csf-space-3);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--csf-text);
 }
 
 .danmaku-search__msg {
@@ -170,23 +145,23 @@ onMounted(() => {
   color: var(--csf-text-muted);
 }
 
-/* 按站分列：宽屏横排，窄屏自动换行 */
+/* 按站分列：左对齐等宽列，窄屏自动换行 */
 .danmaku-search__sites {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-  gap: var(--csf-space-3);
-  margin-top: var(--csf-space-3);
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: var(--csf-space-4);
 }
 
 .danmaku-search__site {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  align-items: flex-start;
+  gap: 6px;
   min-width: 0;
 }
 
 .danmaku-search__site-name {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
   color: var(--csf-text);
 }
@@ -197,6 +172,7 @@ onMounted(() => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  max-width: 100%;
 }
 
 .danmaku-search__site-meta {
@@ -205,7 +181,7 @@ onMounted(() => {
 }
 
 .danmaku-search__site-none {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--csf-text-subtle);
 }
 

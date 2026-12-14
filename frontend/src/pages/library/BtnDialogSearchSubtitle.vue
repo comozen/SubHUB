@@ -16,7 +16,6 @@
       <q-card-section class="sub-search__header">
         <div class="sub-search__heading">
           <div class="sub-search__title">搜索</div>
-          <div class="sub-search__hint">字幕关键字开外链；弹幕向已开启站点并发搜索、按站返回最佳匹配</div>
         </div>
         <q-btn icon="close" flat round dense class="csf-icon-btn--md" v-close-popup title="关闭" />
       </q-card-section>
@@ -25,6 +24,7 @@
 
       <q-card-section class="sub-search__body">
         <search-panel-manual :is-movie="isMovie" :path="path" />
+        <q-separator class="sub-search__divider" />
         <danmaku-search-panel :is-movie="isMovie" :path="path" :episodes="episodes" @pick="openPicker" />
       </q-card-section>
     </q-card>
@@ -102,14 +102,11 @@ const openPicker = ({ providerId, candidate, siteName }) => {
   color: var(--csf-text);
 }
 
-.sub-search__hint {
-  margin-top: var(--csf-space-1);
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--csf-text-muted);
+.sub-search__divider {
+  margin: var(--csf-space-4) 0;
 }
 
 .sub-search__body {
-  padding: var(--csf-space-2) var(--csf-space-3) var(--csf-space-3);
+  padding: var(--csf-space-4) var(--csf-space-5) var(--csf-space-5);
 }
 </style>
