@@ -340,6 +340,15 @@ a {
   font-size: 14px;
 }
 
+/* Quasar 非 dense 按钮 .on-left 默认 12px 间距，收紧到与关键词胶囊 gap 一致 */
+.q-btn.csf-chip .on-left {
+  margin-right: var(--csf-space-1);
+}
+
+.q-btn.csf-chip .on-right {
+  margin-left: var(--csf-space-1);
+}
+
 /* 这一级按钮的图标/加载圈到文字的间距统一成 6px：
    Quasar 默认非 dense 给 12px、dense 给 6px，同级按钮并排时会看出差 */
 .q-btn.csf-btn-soft .on-left,
