@@ -24,7 +24,6 @@
 
       <q-card-section class="sub-search__body">
         <search-panel-manual :is-movie="isMovie" :path="path" />
-        <q-separator class="sub-search__divider" />
         <danmaku-search-panel :is-movie="isMovie" :path="path" :episodes="episodes" @pick="openPicker" />
       </q-card-section>
     </q-card>
@@ -100,10 +99,6 @@ const openPicker = ({ providerId, candidate, siteName }) => {
   font-weight: 700;
   line-height: 1.4;
   color: var(--csf-text);
-}
-
-.sub-search__divider {
-  margin: var(--csf-space-4) 0;
 }
 
 .sub-search__body {

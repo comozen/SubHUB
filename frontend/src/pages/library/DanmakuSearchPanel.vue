@@ -132,6 +132,10 @@ onMounted(() => {
 </script>
 
 <style scoped lang="scss">
+.danmaku-search {
+  margin-top: var(--csf-space-4);
+}
+
 .danmaku-search__heading {
   margin-bottom: var(--csf-space-3);
   font-size: 15px;
