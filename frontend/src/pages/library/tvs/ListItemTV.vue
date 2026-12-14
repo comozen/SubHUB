@@ -20,7 +20,11 @@
           </div>
 
           <div class="tv-card__meta-actions">
-            <btn-dialog-search-subtitle :path="firstEpisodePath" :disable="!firstEpisodePath" />
+            <btn-dialog-search-subtitle
+              :path="firstEpisodePath"
+              :episodes="detailInfo?.one_video_info ?? []"
+              :disable="!firstEpisodePath"
+            />
           </div>
         </div>
 

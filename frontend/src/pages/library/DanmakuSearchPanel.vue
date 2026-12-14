@@ -18,25 +18,15 @@
 
     <div v-if="error" class="danmaku-search__msg danmaku-search__msg--error">{{ error }}</div>
 
-    <q-list v-if="candidates.length > 0" separator class="danmaku-search__list">
-      <q-item v-for="c in candidates" :key="c.ID" class="danmaku-search__item">
-        <q-item-section>
-          <q-item-label>
-            {{ c.Title }}
-            <span
-              v-if="c.Score > 0"
-              class="danmaku-search__score"
-              :class="{ 'danmaku-search__score--high': c.Score >= 0.8 }"
-            >
-              {{ Math.round(c.Score * 100) }}%
-            </span>
-          </q-item-label>
-          <q-item-label caption>
-            <span v-if="c.Year > 0">{{ c.Year }}</span>
-            <span v-if="c.TypeName"> · {{ c.TypeName }}</span>
-          </q-item-label>
-        </q-item-section>
-        <q-item-section side>
+    <div v-if="sites.length > 0" class="danmaku-search__sites">
+      <div v-for="s in sites" :key="s.provider_id" class="danmaku-search__site">
+        <div class="danmaku-search__site-name">{{ s.name }}</div>
+        <template v-if="s.candidate">
+          <div class="danmaku-search__site-title" :title="s.candidate.Title">{{ s.candidate.Title }}</div>
+          <div class="danmaku-search__site-meta">
+            <span v-if="s.candidate.Year > 0">{{ s.candidate.Year }}</span>
+            <span v-if="s.candidate.TypeName"> · {{ s.candidate.TypeName }}</span>
+          </div>
           <q-btn
             icon="download"
             label="下载"
@@ -45,16 +35,18 @@
             dense
             no-caps
             size="sm"
-            :loading="downloading === c.ID"
+            class="danmaku-search__site-dl"
+            :loading="downloading === s.provider_id"
             :disable="!!downloading"
-            @click="download(c)"
+            @click="onSiteDownload(s)"
           />
-        </q-item-section>
-      </q-item>
-    </q-list>
+        </template>
+        <div v-else class="danmaku-search__site-none">{{ s.error ? '搜索失败' : '无匹配' }}</div>
+      </div>
+    </div>
 
     <div
-      v-if="!searching && !error && candidates.length === 0 && searched"
+      v-if="!searching && !error && sites.length === 0 && searched"
       class="danmaku-search__msg danmaku-search__msg--empty"
     >
       未找到匹配的弹幕候选
@@ -72,11 +64,16 @@ import { ref } from 'vue';
 import LibraryApi from 'src/api/LibraryApi';
 import { SystemMessage } from 'src/utils/message';
 
-const props = defineProps({ path: String, isMovie: { type: Boolean, default: false } });
+const props = defineProps({
+  path: String,
+  isMovie: { type: Boolean, default: false },
+  episodes: { type: Array, default: () => [] },
+});
+const emit = defineEmits(['pick']);
 
 const searching = ref(false);
 const downloading = ref('');
-const candidates = ref([]);
+const sites = ref([]);
 const error = ref('');
 const searched = ref(false);
 const taskResult = ref(null);
@@ -84,10 +81,9 @@ const taskResult = ref(null);
 const search = async () => {
   searching.value = true;
   error.value = '';
-  candidates.value = [];
+  sites.value = [];
   taskResult.value = null;
   searched.value = true;
-
   try {
     const [data, err] = await LibraryApi.searchDanmaku({
       video_f_path: props.path,
@@ -102,29 +98,39 @@ const search = async () => {
       error.value = data.error;
       return;
     }
-    candidates.value = data?.candidates ?? [];
+    sites.value = data?.sites ?? [];
   } catch (e) {
     searching.value = false;
     error.value = `搜索异常：${e.message}`;
   }
 };
 
-const download = async (c) => {
-  downloading.value = c.ID;
+const doDownload = async (s, paths) => {
+  downloading.value = s.provider_id;
   taskResult.value = null;
-
   const [data, err] = await LibraryApi.downloadDanmaku({
-    video_f_path: props.path,
-    candidate_id: c.ID,
-    episode_id: c.Episodes > 0 ? c.ID : c.ID,
+    provider_id: s.provider_id,
+    candidate_id: s.candidate.ID,
+    video_f_paths: paths,
   });
   downloading.value = '';
   if (err) {
     SystemMessage.error(`下载失败：${err.message}`);
     return;
   }
-  taskResult.value = { icon: 'check_circle', color: 'positive', msg: `下载已开始（任务 #${data.task_id}）` };
-  SystemMessage.success('弹幕下载已开始');
+  const n = data?.task_ids?.length ?? 0;
+  taskResult.value = { icon: 'check_circle', color: 'positive', msg: `已加入下载队列（${n} 个任务）` };
+  SystemMessage.success('弹幕下载已加入队列');
+};
+
+const onSiteDownload = (s) => {
+  if (!s.candidate) return;
+  // 剧集：交给父组件打开剧集多选；电影/单集：直接下载
+  if (!props.isMovie && props.episodes.length > 0) {
+    emit('pick', { providerId: s.provider_id, candidate: s.candidate, siteName: s.name });
+    return;
+  }
+  doDownload(s, [props.path]);
 };
 </script>
 
@@ -152,7 +158,6 @@ const download = async (c) => {
   padding: var(--csf-space-3) 0;
   font-size: 13px;
 }
-
 .danmaku-search__msg--error {
   color: var(--q-negative);
 }
@@ -160,29 +165,48 @@ const download = async (c) => {
   color: var(--csf-text-muted);
 }
 
-.danmaku-search__list {
-  margin-top: var(--csf-space-2);
+/* 按站分列：宽屏横排，窄屏自动换行 */
+.danmaku-search__sites {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: var(--csf-space-3);
+  margin-top: var(--csf-space-3);
 }
 
-.danmaku-search__item {
-  padding: var(--csf-space-2) var(--csf-space-3);
+.danmaku-search__site {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
 }
 
-.danmaku-search__score {
-  display: inline-block;
-  margin-left: var(--csf-space-2);
-  padding: 0 var(--csf-space-2);
-  border-radius: 999px;
-  background: var(--csf-surface-sunken, rgba(0, 0, 0, 0.06));
+.danmaku-search__site-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--csf-text);
+}
+
+.danmaku-search__site-title {
+  font-size: 13px;
+  color: var(--csf-text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.danmaku-search__site-meta {
+  font-size: 12px;
   color: var(--csf-text-muted);
-  font-size: 11px;
-  font-weight: 600;
-  vertical-align: middle;
 }
 
-.danmaku-search__score--high {
-  background: var(--csf-primary-soft);
-  color: var(--csf-primary);
+.danmaku-search__site-none {
+  font-size: 12px;
+  color: var(--csf-text-subtle);
+}
+
+.danmaku-search__site-dl {
+  align-self: flex-start;
+  margin-top: 2px;
 }
 
 .danmaku-search__result {
@@ -191,5 +215,11 @@ const download = async (c) => {
   gap: var(--csf-space-2);
   padding: var(--csf-space-2) 0;
   font-size: 13px;
+}
+
+@media (max-width: 599px) {
+  .danmaku-search__sites {
+    grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+  }
 }
 </style>

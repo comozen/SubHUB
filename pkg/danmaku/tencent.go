@@ -38,7 +38,8 @@ func NewTencentSource(log *logrus.Logger) *TencentSource {
 
 func (s *TencentSource) Name() string       { return tencentName }
 func (s *TencentSource) ProviderID() string { return tencentProviderID }
-func (s *TencentSource) Close() {}
+func (s *TencentSource) Enabled() bool      { return s.enabled }
+func (s *TencentSource) Close()             {}
 
 // ---- 限速 ----
 

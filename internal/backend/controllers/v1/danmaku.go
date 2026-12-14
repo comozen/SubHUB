@@ -6,9 +6,9 @@ import (
 	"net/http"
 	"path/filepath"
 	"regexp"
-	"sort"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/comozen/SubHUB/internal/dao"
 	"github.com/comozen/SubHUB/internal/models"
@@ -16,10 +16,20 @@ import (
 	"github.com/comozen/SubHUB/pkg/danmaku"
 	"github.com/comozen/SubHUB/pkg/decode"
 	"github.com/comozen/SubHUB/pkg/settings"
-	backend2 "github.com/comozen/SubHUB/pkg/types/backend"
 	"github.com/gin-gonic/gin"
 )
 
+// 按站串行、跨站并行的下载队列（进程级单例）
+var danmakuQueue = danmaku.NewSerialQueue()
+
+type danmakuSiteResult struct {
+	ProviderID string                  `json:"provider_id"`
+	Name       string                  `json:"name"`
+	Candidate  *danmaku.SearchCandidate `json:"candidate"` // 最佳匹配，nil=无匹配
+	Error      string                  `json:"error,omitempty"`
+}
+
+// SearchDanmaku 向所有已开启站点并发搜索，每站返回一条最佳匹配。
 func (cb *ControllerBase) SearchDanmaku(c *gin.Context) {
 	var err error
 	defer func() { cb.ErrorProcess(c, "SearchDanmaku", err) }()
@@ -35,7 +45,6 @@ func (cb *ControllerBase) SearchDanmaku(c *gin.Context) {
 		c.JSON(http.StatusOK, map[string]interface{}{"error": "视频文件不存在"})
 		return
 	}
-
 	ds := settings.Get().Danmaku
 	if ds == nil || !ds.Enabled {
 		c.JSON(http.StatusOK, map[string]interface{}{"error": "弹幕搜索未启用"})
@@ -43,47 +52,66 @@ func (cb *ControllerBase) SearchDanmaku(c *gin.Context) {
 	}
 
 	keywords := danmakuKeywords(req.VideoFPath, req.IsMovie)
-	ts := danmaku.NewTencentSource(cb.log)
-	var candidates []danmaku.SearchCandidate
-	for _, kw := range keywords {
-		results, sErr := ts.Search(context.Background(), kw)
-		if sErr != nil {
-			cb.log.Warnf("danmaku search key=%q err=%v", kw, sErr)
-			continue
-		}
-		candidates = append(candidates, results...)
-	}
-	seen := map[string]bool{}
-	var deduped []danmaku.SearchCandidate
-	for _, c := range candidates {
-		if !seen[c.ID] {
-			seen[c.ID] = true
-			deduped = append(deduped, c)
-		}
-	}
-
-	// 打分排序：标题相似度 + 年份，过滤不相关候选
 	refTitle, refSeason, refYear := danmakuRef(req.VideoFPath, req.IsMovie)
-	var scored []danmaku.SearchCandidate
-	for _, c := range deduped {
-		if req.IsMovie {
-			c.Score = danmaku.ScoreMovie(refTitle, refYear, c)
-		} else {
-			c.Score = danmaku.ScoreSeason(refTitle, refSeason, refYear, c)
-		}
-		if c.Score >= danmaku.CandidateFloor {
-			scored = append(scored, c)
-		}
+	sources := danmaku.EnabledSources(cb.log)
+
+	results := make([]danmakuSiteResult, len(sources))
+	var wg sync.WaitGroup
+	for i, src := range sources {
+		wg.Add(1)
+		go func(i int, src danmaku.Source) {
+			defer wg.Done()
+			r := danmakuSiteResult{ProviderID: src.ProviderID(), Name: src.Name()}
+			var cands []danmaku.SearchCandidate
+			for _, kw := range keywords {
+				got, sErr := src.Search(context.Background(), kw)
+				if sErr != nil {
+					cb.log.Warnf("danmaku search site=%s key=%q err=%v", src.Name(), kw, sErr)
+					r.Error = sErr.Error()
+					continue
+				}
+				cands = append(cands, got...)
+			}
+			seen := map[string]bool{}
+			var best *danmaku.SearchCandidate
+			for _, cd := range cands {
+				if seen[cd.ID] {
+					continue
+				}
+				seen[cd.ID] = true
+				if req.IsMovie {
+					cd.Score = danmaku.ScoreMovie(refTitle, refYear, cd)
+				} else {
+					cd.Score = danmaku.ScoreSeason(refTitle, refSeason, refYear, cd)
+				}
+				if cd.Score >= danmaku.CandidateFloor && (best == nil || cd.Score > best.Score) {
+					cc := cd
+					best = &cc
+				}
+			}
+			r.Candidate = best
+			results[i] = r
+		}(i, src)
 	}
-	sort.Slice(scored, func(i, j int) bool { return scored[i].Score > scored[j].Score })
+	wg.Wait()
 
 	c.JSON(http.StatusOK, map[string]interface{}{
-		"keywords":   keywords,
-		"candidates": scored,
+		"keywords": keywords,
+		"sites":    results,
 	})
 }
 
-// danmakuRef 从文件名/路径提取参考标题、季名、年份用于打分
+func danmakuKeywords(videoFPath string, isMovie bool) []string {
+	baseName := filepath.Base(videoFPath)
+	ptn, err := decode.GetVideoInfoFromFileName(baseName)
+	if err == nil && ptn.Title != "" {
+		return []string{ptn.Title}
+	}
+	return []string{strings.TrimSuffix(baseName, filepath.Ext(baseName))}
+}
+
+var yearRe = regexp.MustCompile(`\((\d{4})\)`)
+
 func danmakuRef(videoFPath string, isMovie bool) (title, season string, year int) {
 	ptn, err := decode.GetVideoInfoFromFileName(filepath.Base(videoFPath))
 	if err == nil {
@@ -104,133 +132,152 @@ func danmakuRef(videoFPath string, isMovie bool) (title, season string, year int
 	return
 }
 
-var yearRe = regexp.MustCompile(`\((\d{4})\)`)
-
-func danmakuKeywords(videoFPath string, isMovie bool) []string {
-	baseName := filepath.Base(videoFPath)
-	ptn, err := decode.GetVideoInfoFromFileName(baseName)
-	if err == nil && ptn.Title != "" {
-		return []string{ptn.Title}
-	}
-	return []string{strings.TrimSuffix(baseName, filepath.Ext(baseName))}
-}
-
+// DownloadDanmaku 受理下载：单个或多个本地视频，映射到选定站的剧集后按站入队。
 func (cb *ControllerBase) DownloadDanmaku(c *gin.Context) {
 	var err error
 	defer func() { cb.ErrorProcess(c, "DownloadDanmaku", err) }()
 
 	var req struct {
-		VideoFPath  string `json:"video_f_path"`
-		CandidateID string `json:"candidate_id"`
-		EpisodeID   string `json:"episode_id"`
+		ProviderID   string   `json:"provider_id"`
+		CandidateID  string   `json:"candidate_id"`
+		VideoFPaths  []string `json:"video_f_paths"`
 	}
 	if err = c.ShouldBindJSON(&req); err != nil {
 		return
 	}
-	if !pkg.IsFile(req.VideoFPath) {
-		err = fmt.Errorf("video file not exist: %s", req.VideoFPath)
+	if req.ProviderID == "" || req.CandidateID == "" || len(req.VideoFPaths) == 0 {
+		err = fmt.Errorf("provider_id, candidate_id, video_f_paths required")
 		return
 	}
-	if ds := settings.Get().Danmaku; ds == nil || !ds.Enabled {
-		err = fmt.Errorf("danmaku not enabled")
+	src := danmaku.SourceByProvider(cb.log, req.ProviderID)
+	if src == nil {
+		err = fmt.Errorf("unknown provider: %s", req.ProviderID)
 		return
 	}
-	if req.CandidateID == "" || req.EpisodeID == "" {
-		err = fmt.Errorf("candidate_id and episode_id required")
-		return
-	}
-
-	record := models.TaskRecord{
-		Kind:       models.TaskKindDanmaku,
-		VideoFPath: req.VideoFPath,
-		VideoName:  filepath.Base(req.VideoFPath),
-		MovieDir:   filepath.Base(filepath.Dir(req.VideoFPath)),
-		Status:     models.TaskStatusPending,
-	}
-	if dbErr := dao.GetDb().Create(&record).Error; dbErr != nil {
-		err = dbErr
-		return
-	}
-	go cb.runDanmakuDownload(record, req)
-	c.JSON(http.StatusOK, backend2.ReplyTaskAccepted{TaskID: record.ID, Status: record.Status})
-}
-
-func (cb *ControllerBase) runDanmakuDownload(record models.TaskRecord, req struct {
-	VideoFPath  string `json:"video_f_path"`
-	CandidateID string `json:"candidate_id"`
-	EpisodeID   string `json:"episode_id"`
-}) {
-	ctx := context.Background()
-	cb.log.Infof("DanmakuDownload start id=%d candidate=%s", record.ID, req.CandidateID)
-	dao.GetDb().Model(&record).Update("status", models.TaskStatusRunning)
-
-	ts := danmaku.NewTencentSource(cb.log)
-
-	// 解析视频集号，从候选的剧集列表中匹配正确的 vid
-	episodeVid := req.EpisodeID
-	ptn, ptnErr := decode.GetVideoInfoFromFileName(filepath.Base(req.VideoFPath))
-	if ptnErr == nil && ptn.Episode > 0 {
-		episodes, epErr := ts.Episodes(ctx, req.CandidateID)
-		if epErr != nil {
-			cb.log.Warnf("DanmakuDownload episodes fetch failed: %v", epErr)
-		} else {
-			for _, ep := range episodes {
-				if ep.Number == ptn.Episode {
-					episodeVid = ep.ID
-					cb.log.Infof("DanmakuDownload matched episode %d -> vid=%s", ptn.Episode, episodeVid)
-					break
-				}
-			}
-			if episodeVid == req.EpisodeID {
-				cb.log.Warnf("DanmakuDownload no episode matched number=%d, using candidate id as fallback", ptn.Episode)
-			}
+	for _, p := range req.VideoFPaths {
+		if !pkg.IsFile(p) {
+			err = fmt.Errorf("video file not exist: %s", p)
+			return
 		}
 	}
 
-	result, err := ts.Danmaku(ctx, episodeVid)
+	// 一次拉取选定站的剧集列表，供本地集号映射
+	episodes, epErr := src.Episodes(context.Background(), req.CandidateID)
+	if epErr != nil {
+		err = epErr
+		return
+	}
+
+	var taskIDs []uint
+	for _, path := range req.VideoFPaths {
+		epID := matchSourceEpisode(episodes, path)
+		if epID == "" {
+			cb.log.Warnf("danmaku no source episode for %s", path)
+			continue
+		}
+		record := models.TaskRecord{
+			Kind:       models.TaskKindDanmaku,
+			VideoFPath: path,
+			VideoName:  filepath.Base(path),
+			MovieDir:   filepath.Base(filepath.Dir(path)),
+			Status:     models.TaskStatusPending,
+		}
+		if dbErr := dao.GetDb().Create(&record).Error; dbErr != nil {
+			err = dbErr
+			return
+		}
+		taskIDs = append(taskIDs, record.ID)
+		rid, pid, cid, eid, vpath := record.ID, req.ProviderID, req.CandidateID, epID, path
+		danmakuQueue.Submit(req.ProviderID, func() {
+			cb.runDanmakuDownload(rid, pid, cid, eid, vpath)
+		})
+	}
+	c.JSON(http.StatusOK, map[string]interface{}{"task_ids": taskIDs, "status": "pending"})
+}
+
+// matchSourceEpisode 用本地文件集号匹配源剧集；电影/无集号取首集
+func matchSourceEpisode(episodes []danmaku.Episode, videoFPath string) string {
+	if len(episodes) == 0 {
+		return ""
+	}
+	ptn, err := decode.GetVideoInfoFromFileName(filepath.Base(videoFPath))
+	want := 0
+	if err == nil {
+		want = ptn.Episode
+	}
+	if want > 0 {
+		for _, ep := range episodes {
+			if ep.Number == want {
+				return ep.ID
+			}
+		}
+	}
+	return episodes[0].ID
+}
+
+func (cb *ControllerBase) runDanmakuDownload(recordID uint, providerID, candidateID, episodeID, videoFPath string) {
+	ctx := context.Background()
+	cb.log.Infof("DanmakuDownload start id=%d site=%s ep=%s", recordID, providerID, episodeID)
+	dao.GetDb().Model(&models.TaskRecord{}).Where("id = ?", recordID).Update("status", models.TaskStatusRunning)
+
+	src := danmaku.SourceByProvider(cb.log, providerID)
+	if src == nil {
+		dao.GetDb().Model(&models.TaskRecord{}).Where("id = ?", recordID).Updates(map[string]interface{}{
+			"status": models.TaskStatusFailed, "error_message": "unknown provider",
+		})
+		return
+	}
+	result, err := src.Danmaku(ctx, episodeID)
 	if err != nil {
-		dao.GetDb().Model(&record).Updates(map[string]interface{}{
+		dao.GetDb().Model(&models.TaskRecord{}).Where("id = ?", recordID).Updates(map[string]interface{}{
 			"status": models.TaskStatusFailed, "error_message": err.Error(),
 		})
-		cb.log.Errorf("DanmakuDownload failed id=%d: %v", record.ID, err)
+		cb.log.Errorf("DanmakuDownload failed id=%d: %v", recordID, err)
 		return
 	}
 
 	converter := danmaku.NewASSConverter()
-	ds := settings.Get().Danmaku
-	if ds != nil {
-		if ds.ASS.Font != "" { converter.FontName = ds.ASS.Font }
-		if ds.ASS.FontSize > 0 { converter.FontSize = ds.ASS.FontSize }
-		if ds.ASS.LineCount > 0 { converter.LineCount = ds.ASS.LineCount }
-		if ds.ASS.Speed > 0 { converter.ScrollSpeed = ds.ASS.Speed }
+	if ds := settings.Get().Danmaku; ds != nil {
+		if ds.ASS.Font != "" {
+			converter.FontName = ds.ASS.Font
+		}
+		if ds.ASS.FontSize > 0 {
+			converter.FontSize = ds.ASS.FontSize
+		}
+		if ds.ASS.LineCount > 0 {
+			converter.LineCount = ds.ASS.LineCount
+		}
+		if ds.ASS.Speed > 0 {
+			converter.ScrollSpeed = ds.ASS.Speed
+		}
 	}
 	assData, err := converter.Convert(result.Items)
 	if err != nil {
-		dao.GetDb().Model(&record).Updates(map[string]interface{}{
+		dao.GetDb().Model(&models.TaskRecord{}).Where("id = ?", recordID).Updates(map[string]interface{}{
 			"status": models.TaskStatusFailed, "error_message": err.Error(),
 		})
 		return
 	}
 
-	videoDir := filepath.Dir(record.VideoFPath)
-	videoBase := strings.TrimSuffix(filepath.Base(record.VideoFPath), filepath.Ext(record.VideoFPath))
-	assPath := filepath.Join(videoDir, videoBase+".chs["+ts.ProviderID()+"_danmu].ass")
+	videoDir := filepath.Dir(videoFPath)
+	videoBase := strings.TrimSuffix(filepath.Base(videoFPath), filepath.Ext(videoFPath))
+	assPath := filepath.Join(videoDir, videoBase+".chs["+providerID+"_danmu].ass")
 	if err = danmaku.WriteAtomically(assPath, assData); err != nil {
-		dao.GetDb().Model(&record).Updates(map[string]interface{}{
+		dao.GetDb().Model(&models.TaskRecord{}).Where("id = ?", recordID).Updates(map[string]interface{}{
 			"status": models.TaskStatusFailed, "error_message": err.Error(),
 		})
 		return
 	}
 
-	cb.videoListHelper.RefreshOneVideoSubs(record.VideoFPath)
-	go cb.downloader.RefreshMediaServerOneVideoSubList(record.VideoFPath)
+	cb.videoListHelper.RefreshOneVideoSubs(videoFPath)
+	go cb.downloader.RefreshMediaServerOneVideoSubList(videoFPath)
 
 	segMsg := ""
 	if result.SegmentFailed > 0 {
 		segMsg = fmt.Sprintf(" (%d/%d 分段失败)", result.SegmentFailed, result.SegmentTotal)
 	}
-	dao.GetDb().Model(&record).Updates(map[string]interface{}{
+	dao.GetDb().Model(&models.TaskRecord{}).Where("id = ?", recordID).Updates(map[string]interface{}{
 		"status": models.TaskStatusDone, "error_message": fmt.Sprintf("弹幕 %d 条%s", len(result.Items), segMsg),
 	})
-	cb.log.Infof("DanmakuDownload done id=%d items=%d", record.ID, len(result.Items))
+	cb.log.Infof("DanmakuDownload done id=%d items=%d", recordID, len(result.Items))
 }

@@ -1,0 +1,114 @@
+<template>
+  <q-dialog v-model="model" position="left" class="csf-drawer-root">
+    <q-card class="csf-drawer">
+      <q-card-section class="csf-overlay__header">
+        <div class="csf-overlay__heading">
+          <div class="csf-overlay__title">{{ title }}</div>
+          <div class="csf-overlay__hint">共 {{ episodes.length }} 集 · {{ siteName }}</div>
+        </div>
+        <q-btn icon="close" flat round dense class="csf-icon-btn--md" v-close-popup title="关闭" />
+      </q-card-section>
+
+      <q-separator />
+
+      <q-card-section class="csf-drawer__body">
+        <div class="danmaku-picker__bar">
+          <q-btn
+            icon="download"
+            label="下载已选的弹幕"
+            color="primary"
+            flat
+            dense
+            no-caps
+            size="sm"
+            class="csf-btn-soft"
+            :disable="selected.length === 0 || submitting"
+            :loading="submitting"
+            @click="submit"
+          />
+          <span class="danmaku-picker__count">已选 {{ selected.length }}</span>
+        </div>
+
+        <q-list separator class="csf-drawer-list">
+          <q-item v-for="item in episodes" :key="item.video_f_path" class="csf-drawer-row">
+            <q-item-section class="csf-drawer-row__main">
+              <div class="csf-drawer-row__title">
+                第 {{ pad2(item.episode) }} 集
+                <span v-if="item.has_danmaku" class="csf-drawer-group__pill csf-drawer-group__pill--danmaku">
+                  外挂弹幕
+                </span>
+              </div>
+            </q-item-section>
+            <q-item-section side>
+              <q-checkbox v-model="selected" :val="item.video_f_path" dense />
+            </q-item-section>
+          </q-item>
+        </q-list>
+      </q-card-section>
+    </q-card>
+  </q-dialog>
+</template>
+
+<script setup>
+import { computed, ref, watch } from 'vue';
+import LibraryApi from 'src/api/LibraryApi';
+import { SystemMessage } from 'src/utils/message';
+
+const props = defineProps({
+  modelValue: Boolean,
+  title: { type: String, default: '选择剧集' },
+  siteName: { type: String, default: '' },
+  providerId: String,
+  candidateId: String,
+  episodes: { type: Array, default: () => [] },
+});
+const emit = defineEmits(['update:modelValue', 'done']);
+
+const model = computed({
+  get: () => props.modelValue,
+  set: (v) => emit('update:modelValue', v),
+});
+
+const selected = ref([]);
+const submitting = ref(false);
+
+watch(model, (v) => {
+  if (v) selected.value = [];
+});
+
+const pad2 = (n) => String(n ?? 0).padStart(2, '0');
+
+const submit = async () => {
+  if (selected.value.length === 0) return;
+  submitting.value = true;
+  const [data, err] = await LibraryApi.downloadDanmaku({
+    provider_id: props.providerId,
+    candidate_id: props.candidateId,
+    video_f_paths: selected.value,
+  });
+  submitting.value = false;
+  if (err) {
+    SystemMessage.error(`下载失败：${err.message}`);
+    return;
+  }
+  const n = data?.task_ids?.length ?? 0;
+  SystemMessage.success(`已加入下载队列（${n} 个任务）`);
+  emit('done', n);
+  model.value = false;
+};
+</script>
+
+<style scoped lang="scss">
+.danmaku-picker__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--csf-space-3);
+  padding: var(--csf-space-2) var(--csf-space-3);
+}
+
+.danmaku-picker__count {
+  font-size: 12px;
+  color: var(--csf-text-muted);
+}
+</style>

@@ -25,16 +25,26 @@
 
       <q-card-section class="sub-search__body">
         <search-panel-manual :is-movie="isMovie" :path="path" />
-        <danmaku-search-panel :is-movie="isMovie" :path="path" />
+        <danmaku-search-panel :is-movie="isMovie" :path="path" :episodes="episodes" @pick="openPicker" />
       </q-card-section>
     </q-card>
   </q-dialog>
+
+  <danmaku-episode-picker
+    v-model="pickerVisible"
+    :title="pickerTitle"
+    :site-name="pickerSiteName"
+    :provider-id="pickerProviderId"
+    :candidate-id="pickerCandidateId"
+    :episodes="episodes"
+  />
 </template>
 
 <script setup>
 import { ref } from 'vue';
 import SearchPanelManual from 'pages/library/SearchPanelManual.vue';
 import DanmakuSearchPanel from 'pages/library/DanmakuSearchPanel.vue';
+import DanmakuEpisodePicker from 'pages/library/DanmakuEpisodePicker.vue';
 
 defineProps({
   path: String,
@@ -42,9 +52,27 @@ defineProps({
     type: Boolean,
     default: false,
   },
+  episodes: {
+    type: Array,
+    default: () => [],
+  },
 });
 
 const visible = ref(false);
+
+const pickerVisible = ref(false);
+const pickerTitle = ref('选择剧集');
+const pickerSiteName = ref('');
+const pickerProviderId = ref('');
+const pickerCandidateId = ref('');
+
+const openPicker = ({ providerId, candidate, siteName }) => {
+  pickerProviderId.value = providerId;
+  pickerCandidateId.value = candidate.ID;
+  pickerSiteName.value = siteName;
+  pickerTitle.value = candidate.Title;
+  pickerVisible.value = true;
+};
 </script>
 
 <style scoped lang="scss">
