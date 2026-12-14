@@ -350,6 +350,16 @@ onBeforeUnmount(stopPolling);
   color: var(--csf-primary);
 }
 
+.task-list__kind--timeline_fix {
+  background: var(--csf-purple-chip);
+  color: var(--csf-purple-text);
+}
+
+.task-list__kind--danmaku {
+  background: var(--csf-warning-chip);
+  color: var(--csf-warning-text);
+}
+
 .task-list__name {
   font-size: 14px;
   font-weight: 600;
