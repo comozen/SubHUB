@@ -2,12 +2,13 @@ package danmaku
 
 // SearchCandidate 搜索结果里的一个可匹配条目
 type SearchCandidate struct {
-	ID        string // 源站内部 ID
-	Title     string // 标题
-	Year      int    // 发行年份，0 表示未知
-	TypeName  string // 类型：动漫/电影/综艺
-	Episodes  int    // 总集数，0 表示未知
-	ProviderID string // 源站 ProviderId
+	ID         string  // 源站内部 ID
+	Title      string  // 标题
+	Year       int     // 发行年份，0 表示未知
+	TypeName   string  // 类型：动漫/电影/综艺
+	Episodes   int     // 总集数，0 表示未知
+	ProviderID string  // 源站 ProviderId
+	Score      float64 // 匹配打分（0..1），由 matcher 计算
 }
 
 // Episode 源站单集信息

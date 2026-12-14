@@ -21,7 +21,16 @@
     <q-list v-if="candidates.length > 0" separator class="danmaku-search__list">
       <q-item v-for="c in candidates" :key="c.ID" class="danmaku-search__item">
         <q-item-section>
-          <q-item-label>{{ c.Title }}</q-item-label>
+          <q-item-label>
+            {{ c.Title }}
+            <span
+              v-if="c.Score > 0"
+              class="danmaku-search__score"
+              :class="{ 'danmaku-search__score--high': c.Score >= 0.8 }"
+            >
+              {{ Math.round(c.Score * 100) }}%
+            </span>
+          </q-item-label>
           <q-item-label caption>
             <span v-if="c.Year > 0">{{ c.Year }}</span>
             <span v-if="c.TypeName"> · {{ c.TypeName }}</span>
@@ -157,6 +166,23 @@ const download = async (c) => {
 
 .danmaku-search__item {
   padding: var(--csf-space-2) var(--csf-space-3);
+}
+
+.danmaku-search__score {
+  display: inline-block;
+  margin-left: var(--csf-space-2);
+  padding: 0 var(--csf-space-2);
+  border-radius: 999px;
+  background: var(--csf-surface-sunken, rgba(0, 0, 0, 0.06));
+  color: var(--csf-text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  vertical-align: middle;
+}
+
+.danmaku-search__score--high {
+  background: var(--csf-primary-soft);
+  color: var(--csf-primary);
 }
 
 .danmaku-search__result {

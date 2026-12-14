@@ -5,6 +5,9 @@ import (
 	"fmt"
 	"net/http"
 	"path/filepath"
+	"regexp"
+	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/comozen/SubHUB/internal/dao"
@@ -58,11 +61,50 @@ func (cb *ControllerBase) SearchDanmaku(c *gin.Context) {
 			deduped = append(deduped, c)
 		}
 	}
+
+	// 打分排序：标题相似度 + 年份，过滤不相关候选
+	refTitle, refSeason, refYear := danmakuRef(req.VideoFPath, req.IsMovie)
+	var scored []danmaku.SearchCandidate
+	for _, c := range deduped {
+		if req.IsMovie {
+			c.Score = danmaku.ScoreMovie(refTitle, refYear, c)
+		} else {
+			c.Score = danmaku.ScoreSeason(refTitle, refSeason, refYear, c)
+		}
+		if c.Score >= danmaku.CandidateFloor {
+			scored = append(scored, c)
+		}
+	}
+	sort.Slice(scored, func(i, j int) bool { return scored[i].Score > scored[j].Score })
+
 	c.JSON(http.StatusOK, map[string]interface{}{
 		"keywords":   keywords,
-		"candidates": deduped,
+		"candidates": scored,
 	})
 }
+
+// danmakuRef 从文件名/路径提取参考标题、季名、年份用于打分
+func danmakuRef(videoFPath string, isMovie bool) (title, season string, year int) {
+	ptn, err := decode.GetVideoInfoFromFileName(filepath.Base(videoFPath))
+	if err == nil {
+		title = ptn.Title
+		if ptn.Season > 0 {
+			season = fmt.Sprintf("Season %d", ptn.Season)
+		}
+		year = ptn.Year
+	}
+	if title == "" {
+		title = strings.TrimSuffix(filepath.Base(videoFPath), filepath.Ext(videoFPath))
+	}
+	if year == 0 {
+		if m := yearRe.FindStringSubmatch(videoFPath); m != nil {
+			year, _ = strconv.Atoi(m[1])
+		}
+	}
+	return
+}
+
+var yearRe = regexp.MustCompile(`\((\d{4})\)`)
 
 func danmakuKeywords(videoFPath string, isMovie bool) []string {
 	baseName := filepath.Base(videoFPath)

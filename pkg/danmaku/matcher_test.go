@@ -46,3 +46,31 @@ func TestNormalize(t *testing.T) {
 		t.Errorf("normalize = %q, want %q", got, want)
 	}
 }
+
+// 模拟搜索返回的混杂候选：只有标题匹配的应过资格线并排第一
+func TestScoreFiltersUnrelated(t *testing.T) {
+	cands := []SearchCandidate{
+		{ID: "a", Title: "此刻的生活", Year: 2026},
+		{ID: "b", Title: "四喜", Year: 2025},
+		{ID: "c", Title: "欢乐颂5", Year: 2024},
+		{ID: "d", Title: "美人余", Year: 2026},
+		{ID: "e", Title: "归还世界给你", Year: 2019},
+		{ID: "f", Title: "繁花", Year: 2023},
+		{ID: "g", Title: "林深见鹿", Year: 2022},
+	}
+	var passed []SearchCandidate
+	for _, c := range cands {
+		c.Score = ScoreSeason("此刻的生活", "Season 1", 2026, c)
+		if c.Score >= CandidateFloor {
+			passed = append(passed, c)
+		}
+	}
+	if len(passed) != 1 || passed[0].ID != "a" {
+		t.Fatalf("expected only 此刻的生活 to pass, got %d: %+v", len(passed), passed)
+	}
+	// 精确标题+年份匹配、季名为纯 Season N 时季名相似度为 0（与插件一致），总分 0.80；
+	// 0.90 自动阈值需季描述文本匹配或 TMDB 别名，MVP 不做自动选中
+	if passed[0].Score < 0.80 {
+		t.Errorf("exact match score = %f, want >= 0.80", passed[0].Score)
+	}
+}
