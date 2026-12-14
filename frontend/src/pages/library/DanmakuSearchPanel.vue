@@ -21,9 +21,7 @@
           <q-btn
             icon="download"
             label="下载"
-            dense
             no-caps
-            size="sm"
             class="danmaku-search__site-dl csf-chip"
             :loading="downloading === s.provider_id"
             :disable="!!downloading"
