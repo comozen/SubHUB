@@ -60,7 +60,7 @@
 </template>
 
 <script setup>
-import { ref } from 'vue';
+import { onMounted, ref } from 'vue';
 import LibraryApi from 'src/api/LibraryApi';
 import { SystemMessage } from 'src/utils/message';
 
@@ -132,6 +132,11 @@ const onSiteDownload = (s) => {
   }
   doDownload(s, [props.path]);
 };
+
+// 打开搜索浮层即自动搜一次，分列结果直接可见（mockup 形态）；搜索按钮用于重搜
+onMounted(() => {
+  search();
+});
 </script>
 
 <style scoped lang="scss">
