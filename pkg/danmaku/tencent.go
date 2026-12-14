@@ -343,9 +343,21 @@ func (s *TencentSource) Danmaku(ctx context.Context, episodeID string) (*Danmaku
 			continue
 		}
 		result.SegmentTotal++
-		for _, c := range comments {
-			if item := tencentToDanmakuItem(c); item != nil {
-				result.Items = append(result.Items, *item)
+		// 与插件 ExtractToNumber(100) 一致：每段最多取 100 条，超出时均匀抽样
+		const maxPerSegment = 100
+		if len(comments) > maxPerSegment {
+			step := float64(len(comments)) / float64(maxPerSegment)
+			for i := 0; i < maxPerSegment; i++ {
+				idx := int(float64(i) * step)
+				if item := tencentToDanmakuItem(comments[idx]); item != nil {
+					result.Items = append(result.Items, *item)
+				}
+			}
+		} else {
+			for _, c := range comments {
+				if item := tencentToDanmakuItem(c); item != nil {
+					result.Items = append(result.Items, *item)
+				}
 			}
 		}
 		time.Sleep(150 * time.Millisecond)

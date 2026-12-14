@@ -119,11 +119,33 @@ func (cb *ControllerBase) runDanmakuDownload(record models.TaskRecord, req struc
 	EpisodeID   string `json:"episode_id"`
 }) {
 	ctx := context.Background()
-	cb.log.Infof("DanmakuDownload start id=%d", record.ID)
+	cb.log.Infof("DanmakuDownload start id=%d candidate=%s", record.ID, req.CandidateID)
 	dao.GetDb().Model(&record).Update("status", models.TaskStatusRunning)
 
 	ts := danmaku.NewTencentSource(cb.log)
-	result, err := ts.Danmaku(ctx, req.EpisodeID)
+
+	// 解析视频集号，从候选的剧集列表中匹配正确的 vid
+	episodeVid := req.EpisodeID
+	ptn, ptnErr := decode.GetVideoInfoFromFileName(filepath.Base(req.VideoFPath))
+	if ptnErr == nil && ptn.Episode > 0 {
+		episodes, epErr := ts.Episodes(ctx, req.CandidateID)
+		if epErr != nil {
+			cb.log.Warnf("DanmakuDownload episodes fetch failed: %v", epErr)
+		} else {
+			for _, ep := range episodes {
+				if ep.Number == ptn.Episode {
+					episodeVid = ep.ID
+					cb.log.Infof("DanmakuDownload matched episode %d -> vid=%s", ptn.Episode, episodeVid)
+					break
+				}
+			}
+			if episodeVid == req.EpisodeID {
+				cb.log.Warnf("DanmakuDownload no episode matched number=%d, using candidate id as fallback", ptn.Episode)
+			}
+		}
+	}
+
+	result, err := ts.Danmaku(ctx, episodeVid)
 	if err != nil {
 		dao.GetDb().Model(&record).Updates(map[string]interface{}{
 			"status": models.TaskStatusFailed, "error_message": err.Error(),
