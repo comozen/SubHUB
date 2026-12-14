@@ -49,7 +49,7 @@ func (cb *ControllerBase) PreviewSearchOtherWeb(c *gin.Context) {
 				searchOtherWebReply.SearchUrls = append(searchOtherWebReply.SearchUrls, site)
 			}
 		}
-		ptn, ptnErr := decode.GetVideoInfoFromFileName(searchOtherWeb.VideoFPath)
+		ptn, ptnErr := decode.GetVideoInfoFromFileName(filepath.Base(searchOtherWeb.VideoFPath))
 		if ptnErr == nil && ptn.Title != "" {
 			searchOtherWebReply.KeyWords = []string{ptn.Title}
 		} else {
@@ -57,6 +57,7 @@ func (cb *ControllerBase) PreviewSearchOtherWeb(c *gin.Context) {
 			base = strings.TrimSuffix(base, filepath.Ext(base))
 			searchOtherWebReply.KeyWords = []string{base}
 		}
+		err = nil // 已正常回复，清掉 err 避免 defer 的 ErrorProcess 再写一遍响应
 		c.JSON(http.StatusOK, searchOtherWebReply)
 		return
 	}
