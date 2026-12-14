@@ -11,7 +11,7 @@
         no-caps
         size="sm"
         :loading="searching"
-        :disable="searching || downloading"
+        :disable="searching || !!downloading"
         @click="search"
       />
     </div>
