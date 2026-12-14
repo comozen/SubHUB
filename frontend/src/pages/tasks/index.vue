@@ -51,6 +51,9 @@
               <span>{{ task.model }}</span>
             </template>
             <span v-else-if="task.sub_name" :title="task.sub_f_path">{{ task.sub_name }}</span>
+            <span v-if="task.kind === 'danmaku' && task.source_site" class="task-list__site">
+              {{ task.source_site }}
+            </span>
             <span>{{ formatTime(task.created_at) }}</span>
           </div>
 
@@ -365,6 +368,11 @@ onBeforeUnmount(stopPolling);
   font-size: 12px;
   line-height: 1.5;
   color: var(--csf-text-muted);
+}
+
+.task-list__site {
+  color: var(--csf-primary);
+  font-weight: 600;
 }
 
 .task-list__error {

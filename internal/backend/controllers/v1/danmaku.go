@@ -186,6 +186,7 @@ func (cb *ControllerBase) DownloadDanmaku(c *gin.Context) {
 			VideoFPath: path,
 			VideoName:  filepath.Base(path),
 			MovieDir:   filepath.Base(filepath.Dir(path)),
+			SourceSite: src.Name(),
 			Status:     models.TaskStatusPending,
 		}
 		if dbErr := dao.GetDb().Create(&record).Error; dbErr != nil {

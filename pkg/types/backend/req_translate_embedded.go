@@ -26,6 +26,7 @@ type ReplyTaskRecord struct {
 	VideoFPath       string    `json:"video_f_path,omitempty"`
 	SubFPath         string    `json:"sub_f_path,omitempty"`
 	SubName          string    `json:"sub_name,omitempty"`
+	SourceSite       string    `json:"source_site,omitempty"`
 	PosterUrl        string    `json:"poster_url,omitempty"`
 	SourceLang       string    `json:"source_lang"`
 	TargetLang       string    `json:"target_lang"`

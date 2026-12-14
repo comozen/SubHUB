@@ -15,6 +15,8 @@ type TaskRecord struct {
 	StreamIndex int
 	// SubFPath 任务产出的字幕文件，翻译任务写入，时间轴校准任务沿用原文件
 	SubFPath string
+	// SourceSite 弹幕任务的来源站名（腾讯/哔哩哔哩/…），其他类型为空
+	SourceSite string
 
 	// 以下为翻译任务字段
 	SourceLang       string

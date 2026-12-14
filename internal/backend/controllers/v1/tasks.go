@@ -52,6 +52,7 @@ func (cb *ControllerBase) ListTasks(c *gin.Context) {
 			VideoFPath:       record.VideoFPath,
 			SubFPath:         record.SubFPath,
 			SubName:          subName,
+			SourceSite:       record.SourceSite,
 			PosterUrl:        cb.getRecordPosterUrl(record.VideoFPath),
 			SourceLang:       record.SourceLang,
 			TargetLang:       record.TargetLang,
