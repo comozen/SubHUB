@@ -12,13 +12,11 @@ import (
 	"github.com/comozen/SubHUB/pkg"
 	"github.com/comozen/SubHUB/pkg/danmaku"
 	"github.com/comozen/SubHUB/pkg/decode"
-	"github.com/comozen/SubHUB/pkg/mix_media_info"
 	"github.com/comozen/SubHUB/pkg/settings"
 	backend2 "github.com/comozen/SubHUB/pkg/types/backend"
 	"github.com/gin-gonic/gin"
 )
 
-// danmaku search — searches for danmaku candidates based on video file
 func (cb *ControllerBase) SearchDanmaku(c *gin.Context) {
 	var err error
 	defer func() { cb.ErrorProcess(c, "SearchDanmaku", err) }()
@@ -35,13 +33,7 @@ func (cb *ControllerBase) SearchDanmaku(c *gin.Context) {
 		return
 	}
 
-	mmi, mmiErr := mix_media_info.GetMixMediaInfo(cb.fileDownloader.MediaInfoDealers, req.VideoFPath, req.IsMovie)
-	if mmiErr != nil {
-		err = mmiErr
-		return
-	}
-	keywords := buildDanmakuKeywords(mmi, req.VideoFPath, req.IsMovie)
-
+	keywords := danmakuKeywords(req.VideoFPath, req.IsMovie)
 	ts := danmaku.NewTencentSource(cb.log)
 	var candidates []danmaku.SearchCandidate
 	for _, kw := range keywords {
@@ -66,27 +58,15 @@ func (cb *ControllerBase) SearchDanmaku(c *gin.Context) {
 	})
 }
 
-func buildDanmakuKeywords(mmi *models.MediaInfo, videoFPath string, isMovie bool) []string {
-	var kw []string
-	if !isMovie {
-		ptn, err := decode.GetVideoInfoFromFileName(videoFPath)
-		if err == nil && ptn.Season > 0 {
-			if mmi.TitleCn != "" {
-				kw = append(kw, mmi.TitleCn)
-			}
-			return kw
-		}
+func danmakuKeywords(videoFPath string, isMovie bool) []string {
+	ptn, err := decode.GetVideoInfoFromFileName(videoFPath)
+	if err == nil && ptn.Title != "" {
+		return []string{ptn.Title}
 	}
-	if mmi.TitleCn != "" {
-		kw = append(kw, mmi.TitleCn)
-	}
-	if mmi.TitleEn != "" && mmi.TitleEn != mmi.TitleCn {
-		kw = append(kw, mmi.TitleEn)
-	}
-	return kw
+	base := strings.TrimSuffix(filepath.Base(videoFPath), filepath.Ext(videoFPath))
+	return []string{base}
 }
 
-// danmaku download
 func (cb *ControllerBase) DownloadDanmaku(c *gin.Context) {
 	var err error
 	defer func() { cb.ErrorProcess(c, "DownloadDanmaku", err) }()
@@ -130,15 +110,13 @@ func (cb *ControllerBase) runDanmakuDownload(record models.TaskRecord, req struc
 }) {
 	ctx := context.Background()
 	cb.log.Infof("DanmakuDownload start id=%d", record.ID)
-
 	dao.GetDb().Model(&record).Update("status", models.TaskStatusRunning)
 
 	ts := danmaku.NewTencentSource(cb.log)
 	result, err := ts.Danmaku(ctx, req.EpisodeID)
 	if err != nil {
 		dao.GetDb().Model(&record).Updates(map[string]interface{}{
-			"status":        models.TaskStatusFailed,
-			"error_message": err.Error(),
+			"status": models.TaskStatusFailed, "error_message": err.Error(),
 		})
 		cb.log.Errorf("DanmakuDownload failed id=%d: %v", record.ID, err)
 		return
@@ -147,24 +125,15 @@ func (cb *ControllerBase) runDanmakuDownload(record models.TaskRecord, req struc
 	converter := danmaku.NewASSConverter()
 	ds := settings.Get().Danmaku
 	if ds != nil {
-		if ds.ASS.Font != "" {
-			converter.FontName = ds.ASS.Font
-		}
-		if ds.ASS.FontSize > 0 {
-			converter.FontSize = ds.ASS.FontSize
-		}
-		if ds.ASS.LineCount > 0 {
-			converter.LineCount = ds.ASS.LineCount
-		}
-		if ds.ASS.Speed > 0 {
-			converter.ScrollSpeed = ds.ASS.Speed
-		}
+		if ds.ASS.Font != "" { converter.FontName = ds.ASS.Font }
+		if ds.ASS.FontSize > 0 { converter.FontSize = ds.ASS.FontSize }
+		if ds.ASS.LineCount > 0 { converter.LineCount = ds.ASS.LineCount }
+		if ds.ASS.Speed > 0 { converter.ScrollSpeed = ds.ASS.Speed }
 	}
 	assData, err := converter.Convert(result.Items)
 	if err != nil {
 		dao.GetDb().Model(&record).Updates(map[string]interface{}{
-			"status":        models.TaskStatusFailed,
-			"error_message": err.Error(),
+			"status": models.TaskStatusFailed, "error_message": err.Error(),
 		})
 		return
 	}
@@ -174,8 +143,7 @@ func (cb *ControllerBase) runDanmakuDownload(record models.TaskRecord, req struc
 	assPath := filepath.Join(videoDir, videoBase+".chs["+ts.ProviderID()+"_danmu].ass")
 	if err = danmaku.WriteAtomically(assPath, assData); err != nil {
 		dao.GetDb().Model(&record).Updates(map[string]interface{}{
-			"status":        models.TaskStatusFailed,
-			"error_message": err.Error(),
+			"status": models.TaskStatusFailed, "error_message": err.Error(),
 		})
 		return
 	}
@@ -188,8 +156,7 @@ func (cb *ControllerBase) runDanmakuDownload(record models.TaskRecord, req struc
 		segMsg = fmt.Sprintf(" (%d/%d 分段失败)", result.SegmentFailed, result.SegmentTotal)
 	}
 	dao.GetDb().Model(&record).Updates(map[string]interface{}{
-		"status":        models.TaskStatusDone,
-		"error_message": fmt.Sprintf("弹幕 %d 条%s", len(result.Items), segMsg),
+		"status": models.TaskStatusDone, "error_message": fmt.Sprintf("弹幕 %d 条%s", len(result.Items), segMsg),
 	})
 	cb.log.Infof("DanmakuDownload done id=%d items=%d", record.ID, len(result.Items))
 }

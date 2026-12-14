@@ -3,6 +3,8 @@ package v1
 import (
 	"fmt"
 	"net/http"
+	"path/filepath"
+	"strings"
 
 	"github.com/Tnze/go.num/v2/zh"
 	"github.com/comozen/SubHUB/pkg/mix_media_info"
@@ -39,6 +41,23 @@ func (cb *ControllerBase) PreviewSearchOtherWeb(c *gin.Context) {
 	mixMediaInfo, err := mix_media_info.GetMixMediaInfo(cb.fileDownloader.MediaInfoDealers,
 		searchOtherWeb.VideoFPath, searchOtherWeb.IsMovie)
 	if err != nil {
+		// TMDB 未配置时用 PTN 解析文件名生成关键词，不阻断搜索
+		searchOtherWebReply := SearchOtherWebReply{}
+		searchOtherWebReply.SearchUrls = make([]string, 0)
+		for _, site := range settings.Get().AdvancedSettings.SubtitleSearchSites {
+			if site != "" {
+				searchOtherWebReply.SearchUrls = append(searchOtherWebReply.SearchUrls, site)
+			}
+		}
+		ptn, ptnErr := decode.GetVideoInfoFromFileName(searchOtherWeb.VideoFPath)
+		if ptnErr == nil && ptn.Title != "" {
+			searchOtherWebReply.KeyWords = []string{ptn.Title}
+		} else {
+			base := filepath.Base(searchOtherWeb.VideoFPath)
+			base = strings.TrimSuffix(base, filepath.Ext(base))
+			searchOtherWebReply.KeyWords = []string{base}
+		}
+		c.JSON(http.StatusOK, searchOtherWebReply)
 		return
 	}
 
