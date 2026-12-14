@@ -126,16 +126,16 @@ const tabGroups = [
         component: SubtitleSiteSettings,
       },
       {
+        title: '弹幕搜索',
+        subtitle: '向已开启的弹幕站点并发搜索并下载弹幕，保存为 ASS 文件。',
+        icon: 'format_list_bulleted',
+        component: DanmakuSettings,
+      },
+      {
         title: '开发者接口',
         subtitle: '面向开发者的开放接口，通过 API key 鉴权。',
         icon: 'key',
         component: ApiKeySettings,
-      },
-      {
-        title: '弹幕搜索',
-        subtitle: '从弹幕平台搜索并下载弹幕字幕，保存为 ASS 文件。MVP 仅支持腾讯源。',
-        icon: 'format_list_bulleted',
-        component: DanmakuSettings,
       },
     ],
   },
