@@ -115,7 +115,12 @@
           >
             <p v-for="(text, index) in activeTexts" :key="index">{{ text }}</p>
           </div>
-          <DanmakuOverlay v-if="isDanmaku && danmakuParsed" :parsed="danmakuParsed" :get-time="readCurrentTime" />
+          <DanmakuOverlay
+            v-if="isDanmaku && danmakuParsed"
+            :parsed="danmakuParsed"
+            :get-time="readCurrentTime"
+            :host="moviEl"
+          />
         </div>
       </q-card-section>
     </q-card>

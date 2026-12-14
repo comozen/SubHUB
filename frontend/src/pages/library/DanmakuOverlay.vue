@@ -1,6 +1,6 @@
 <template>
-  <div ref="rootRef" class="danmaku-overlay">
-    <span v-for="item in visible" :key="item.key" class="danmaku-overlay__item" :style="item.style">
+  <div ref="rootRef" :style="rootStyle">
+    <span v-for="item in visible" :key="item.key" :style="{ ...itemBase, ...item.style }">
       {{ item.text }}
     </span>
   </div>
@@ -14,9 +14,29 @@ const props = defineProps({
   parsed: { type: Object, required: true },
   // 返回当前播放秒
   getTime: { type: Function, required: true },
+  // movi-player 自定义元素；overlay 挂进它的 shadowRoot，全屏时才可见
+  host: { type: Object, default: null },
 });
 
 const MAX_ACTIVE = 200;
+
+// 内联样式：overlay 会挂进 movi 的 shadowRoot，document 的 scoped CSS 进不去
+const rootStyle = {
+  position: 'absolute',
+  inset: '0',
+  overflow: 'hidden',
+  pointerEvents: 'none',
+  zIndex: 3,
+};
+const itemBase = {
+  position: 'absolute',
+  left: '0',
+  top: '0',
+  whiteSpace: 'nowrap',
+  fontWeight: 600,
+  textShadow: '0 0 2px rgba(0, 0, 0, 0.6)',
+  willChange: 'transform',
+};
 
 const rootRef = ref(null);
 const visible = ref([]);
@@ -63,13 +83,25 @@ const frame = () => {
   });
 };
 
+// 挂进 movi 自定义元素的 shadowRoot：全屏元素是该元素本体，overlay 在其内才全屏可见
+const reparent = () => {
+  const target = props.host?.shadowRoot;
+  const el = rootRef.value;
+  if (target && el && el.parentNode !== target) {
+    target.appendChild(el);
+  }
+  measure();
+};
+
 onMounted(() => {
   rebuildIndex();
-  measure();
+  reparent();
   ro = new ResizeObserver(measure);
   if (rootRef.value) ro.observe(rootRef.value);
   raf = requestAnimationFrame(frame);
 });
+
+watch(() => props.host, reparent);
 
 watch(
   () => props.parsed,
@@ -83,25 +115,6 @@ watch(
 onBeforeUnmount(() => {
   cancelAnimationFrame(raf);
   ro?.disconnect();
+  rootRef.value?.remove();
 });
 </script>
-
-<style scoped lang="scss">
-.danmaku-overlay {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
-  z-index: 3;
-}
-
-.danmaku-overlay__item {
-  position: absolute;
-  left: 0;
-  top: 0;
-  white-space: nowrap;
-  font-weight: 600;
-  text-shadow: 0 0 2px rgba(0, 0, 0, 0.6);
-  will-change: transform;
-}
-</style>
