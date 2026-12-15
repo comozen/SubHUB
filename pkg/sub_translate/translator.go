@@ -14,8 +14,9 @@ const DefaultBatchSize = 500
 // ProgressFunc 每完成一批回调一次，用于异步任务更新进度
 type ProgressFunc func(doneCues int)
 
-// Translate 分批调用 AI 翻译字幕
-func Translate(ctx context.Context, client *translate_eval.LLMClient, cues []translate_eval.Cue, systemPrompt string, batchSize int, onProgress ProgressFunc) ([]translate_eval.Cue, translate_eval.Usage, error) {
+// Translate 分批调用 AI 翻译字幕，brief 为预分析提取的角色/术语表（可为 nil），
+// 注入每个批次的用户提示词以解决跨批次译名不一致问题。系统提示词固定为 TranslateSystemPrompt。
+func Translate(ctx context.Context, client *translate_eval.LLMClient, cues []translate_eval.Cue, brief *translate_eval.TranslationBrief, batchSize int, onProgress ProgressFunc) ([]translate_eval.Cue, translate_eval.Usage, error) {
 
 	if batchSize <= 0 {
 		batchSize = DefaultBatchSize
@@ -34,7 +35,7 @@ func Translate(ctx context.Context, client *translate_eval.LLMClient, cues []tra
 			end = len(cues)
 		}
 
-		translated, usage, err := translate_eval.Translate(ctx, client, cues[start:end], systemPrompt)
+		translated, usage, err := translate_eval.Translate(ctx, client, cues[start:end], translate_eval.TranslateSystemPrompt, brief)
 		total = total.Add(usage)
 		if err != nil {
 			return nil, total, fmt.Errorf("batch %d-%d: %w", start, end, err)

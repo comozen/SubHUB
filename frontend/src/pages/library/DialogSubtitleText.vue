@@ -64,7 +64,7 @@ watch(
 
     try {
       if (url) {
-        const res = await fetch(getUrl(url));
+        const res = await fetch(getUrl(url), { cache: 'no-store' });
         if (res.ok === false) {
           throw new Error(`HTTP ${res.status}`);
         }

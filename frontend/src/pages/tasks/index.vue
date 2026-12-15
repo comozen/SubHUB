@@ -187,6 +187,9 @@ const progressLines = (task) => {
   if (task.stage === 'exporting') {
     return ['正在导出字幕轨…'];
   }
+  if (task.stage === 'analyzing') {
+    return ['正在分析角色与术语…'];
+  }
   if (task.stage === 'writing') {
     return ['正在写入字幕文件…'];
   }

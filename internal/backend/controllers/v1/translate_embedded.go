@@ -103,9 +103,11 @@ func (cb *ControllerBase) acceptTranslate(videoFPath string, streamIndex int, ou
 		BatchSize:   aiSettings.BatchSize,
 	}
 	if len(reusedCues) > 0 {
-		record.Stage = models.TranslateStageTranslating
+		record.Stage = models.TranslateStageAnalyzing
 		record.TotalCues = len(reusedCues)
 		record.CueCount = len(reusedCues)
+		// 复用源字幕时把缓存文本一起带过来，否则对照会回退去重新导出
+		record.SourceSubContent = lastRecord.SourceSubContent
 	}
 	if err := dao.GetDb().Create(&record).Error; err != nil {
 		return models.TaskRecord{}, err
@@ -124,14 +126,14 @@ func (cb *ControllerBase) acceptTranslate(videoFPath string, streamIndex int, ou
 	ctx, cancel := context.WithCancel(context.Background())
 	translateTasks.Store(record.ID, cancel)
 
-	go cb.runTranslate(ctx, record.ID, videoFPath, streamIndex, client, aiSettings.SystemPrompt, aiSettings.BatchSize, reusedCues, outputFormat)
+	go cb.runTranslate(ctx, record.ID, videoFPath, streamIndex, client, aiSettings.BatchSize, reusedCues, outputFormat)
 
 	return record, nil
 }
 
 // runTranslate 在后台完成导出、翻译与落盘，请求断开不影响它继续跑
 func (cb *ControllerBase) runTranslate(ctx context.Context, recordID uint, videoFPath string, streamIndex int,
-	client *translate_eval.LLMClient, systemPrompt string, batchSize int,
+	client *translate_eval.LLMClient, batchSize int,
 	reusedCues []translate_eval.Cue, outputFormat string) {
 
 	db := dao.GetDb()
@@ -169,16 +171,31 @@ func (cb *ControllerBase) runTranslate(ctx context.Context, recordID uint, video
 		}
 
 		updateRecord(map[string]interface{}{
-			"stage":              models.TranslateStageTranslating,
 			"total_cues":         len(sourceCues),
 			"cue_count":          len(sourceCues),
 			"source_sub_content": srtContent,
 		})
 	}
 
-	translated, usage, err := sub_translate.Translate(ctx, client, sourceCues, systemPrompt, batchSize, func(doneCues int) {
+	// 采样全片提取角色名/术语表，解决跨批次译名不一致。失败降级为空 brief，不阻塞翻译。
+	updateRecord(map[string]interface{}{"stage": models.TranslateStageAnalyzing})
+	brief, briefUsage, _ := translate_eval.GenerateBrief(ctx, client, sourceCues)
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		updateRecord(map[string]interface{}{
+			"status":            models.TaskStatusCancelled,
+			"error_message":     "用户已终止",
+			"prompt_tokens":     briefUsage.PromptTokens,
+			"completion_tokens": briefUsage.CompletionTokens,
+		})
+		cb.log.Infoln("runTranslate cancelled during brief", recordID)
+		return
+	}
+	updateRecord(map[string]interface{}{"stage": models.TranslateStageTranslating})
+
+	translated, usage, err := sub_translate.Translate(ctx, client, sourceCues, &brief, batchSize, func(doneCues int) {
 		updateRecord(map[string]interface{}{"done_cues": doneCues})
 	})
+	usage = usage.Add(briefUsage)
 	if err != nil {
 		status := models.TaskStatusFailed
 		message := err.Error()

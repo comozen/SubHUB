@@ -217,9 +217,6 @@ func (s *Settings) ensureDefaults() {
 	if s.AiSettings == nil {
 		s.AiSettings = NewAiSettings()
 	} else {
-		if s.AiSettings.SystemPrompt == "" {
-			s.AiSettings.SystemPrompt = DefaultTranslateSystemPrompt
-		}
 		if s.AiSettings.MaxTokens <= 0 {
 			s.AiSettings.MaxTokens = DefaultAiMaxTokens
 		}

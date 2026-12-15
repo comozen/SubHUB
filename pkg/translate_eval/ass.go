@@ -127,6 +127,7 @@ func escapeAssText(text string) string {
 
 	return strings.TrimSpace(converted)
 }
+
 // BilingualCue 双语 ASS 的一条，含时间轴与中英文本
 type BilingualCue struct {
 	Start   string

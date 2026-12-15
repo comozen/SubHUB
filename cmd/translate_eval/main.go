@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/comozen/SubHUB/pkg/settings"
 	"github.com/comozen/SubHUB/pkg/translate_eval"
 )
 
@@ -21,7 +20,7 @@ func main() {
 	apiKey := flag.String("api-key", "", "翻译 API key")
 	model := flag.String("model", "", "翻译模型")
 	maxTokens := flag.Int("max-tokens", 32000, "单次调用的输出 token 上限")
-	systemPrompt := flag.String("system-prompt", settings.DefaultTranslateSystemPrompt, "翻译提示词")
+	systemPrompt := flag.String("system-prompt", translate_eval.TranslateSystemPrompt, "翻译提示词（默认内置固定提示词）")
 	judgeProvider := flag.String("judge-provider", "", "评审服务商，留空则跳过 L2")
 	judgeBaseUrl := flag.String("judge-base-url", "", "评审接口地址")
 	judgeApiKey := flag.String("judge-api-key", "", "评审 API key")
@@ -98,7 +97,7 @@ func main() {
 			Difficulty: oneCase.Difficulty,
 		}
 
-		translated, usage, err := translate_eval.Translate(context.Background(), translator, oneCase.Source, *systemPrompt)
+		translated, usage, err := translate_eval.Translate(context.Background(), translator, oneCase.Source, *systemPrompt, nil)
 		caseReport.Usage = usage
 		if err != nil {
 			caseReport.Error = err.Error()

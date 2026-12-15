@@ -121,23 +121,6 @@
           />
         </div>
       </div>
-
-      <div class="csf-field-row csf-field-row--stacked">
-        <div class="csf-field-row__label">
-          <div class="csf-field-row__title">翻译提示词</div>
-          <div class="csf-field-row__hint">发给模型的系统提示词，决定翻译风格与字幕排版规则。</div>
-        </div>
-        <div class="csf-field-row__control">
-          <q-input
-            v-model="form.system_prompt"
-            type="textarea"
-            standout
-            dense
-            rows="14"
-            :rules="[(val) => !!val || '不能为空']"
-          />
-        </div>
-      </div>
     </template>
   </div>
 </template>

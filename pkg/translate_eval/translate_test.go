@@ -146,7 +146,7 @@ func TestBuildTranslateUserListsAllCues(t *testing.T) {
 
 	source := []Cue{{Text: "Ask Rick yourself."}, {Text: "Fine."}}
 
-	user := buildTranslateUser(source)
+	user := buildTranslateUser(source, nil)
 
 	if strings.Contains(user, `"i":0`) == false || strings.Contains(user, `"i":1`) == false {
 		t.Errorf("every cue should be listed with its index: %s", user)
@@ -156,11 +156,29 @@ func TestBuildTranslateUserListsAllCues(t *testing.T) {
 	}
 }
 
+func TestBuildTranslateUserNoPlaceholderNoteOnCleanText(t *testing.T) {
+
+	user := buildTranslateUser([]Cue{{Text: "Hello world"}}, nil)
+
+	if strings.Contains(user, "受保护占位符") {
+		t.Errorf("clean text should not get placeholder note: %s", user)
+	}
+}
+
+func TestBuildTranslateUserAddsPlaceholderNote(t *testing.T) {
+
+	user := buildTranslateUser([]Cue{{Text: "__ST_TAG_0__Hello__ST_TAG_1__"}}, nil)
+
+	if !strings.Contains(user, "受保护占位符") {
+		t.Errorf("placeholder text should get a preserve note: %s", user)
+	}
+}
+
 func TestBuildTranslateUserEscapesQuotesInCue(t *testing.T) {
 
 	target := []Cue{{Text: `He said "take the job".`}}
 
-	user := buildTranslateUser(target)
+	user := buildTranslateUser(target, nil)
 
 	cueLine := ""
 	for _, line := range strings.Split(user, "\n") {

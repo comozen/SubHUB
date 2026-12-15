@@ -31,7 +31,7 @@ type TaskRecord struct {
 
 	// 执行状态
 	Status       string // pending / running / done / failed / cancelled
-	Stage        string // exporting / translating / writing / done
+	Stage        string // exporting / analyzing / translating / writing / done
 	TotalCues    int
 	DoneCues     int
 	ErrorMessage string
@@ -60,6 +60,7 @@ const (
 
 const (
 	TranslateStageExporting   = "exporting"
+	TranslateStageAnalyzing   = "analyzing"
 	TranslateStageTranslating = "translating"
 	TranslateStageWriting     = "writing"
 	TranslateStageDone        = "done"
