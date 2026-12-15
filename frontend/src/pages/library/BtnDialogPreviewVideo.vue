@@ -133,7 +133,7 @@ import { LocalStorage } from 'quasar';
 import { getUrl } from 'pages/library/use-library';
 import { decodeSubtitle, parseSubtitle, subTimeToSeconds, isDanmakuSub } from 'src/utils/subtitle';
 import { parseDanmakuAss } from 'src/utils/danmaku';
-import { getMediaTitle } from 'src/utils/common';
+import { fileNameFromUrl, getMediaTitle } from 'src/utils/common';
 import DanmakuOverlay from 'pages/library/DanmakuOverlay.vue';
 
 // movi-player 默认构建把 FFmpeg WASM 内嵌在 JS 里（约 12MB），所以只在打开预览时才加载
@@ -180,7 +180,7 @@ const pendingTrackHint = ref(null);
 let lastKnownTime = 0;
 let fullscreenRestoreUntil = 0;
 
-const fileName = computed(() => (props.path ?? '').split(/\/|\\/).pop());
+const fileName = computed(() => fileNameFromUrl(props.path));
 // 标题只显示正片名，完整文件名放 tooltip；否则长文件名的片子会把头部控件挤走
 const displayTitle = computed(() => getMediaTitle(props.path));
 // 剧集接口的 sub_url_list 可能是 null，统一按空数组兜底
@@ -198,7 +198,7 @@ const currentSelection = computed(() =>
 
 const subtitleOptions = computed(() => [
   { label: '关闭字幕', value: '' },
-  ...subtitleUrls.value.map((url) => ({ label: url.split(/\/|\\/).pop(), value: url })),
+  ...subtitleUrls.value.map((url) => ({ label: fileNameFromUrl(url), value: url })),
   ...moviSubTracks.value.map((track) => ({ label: `内嵌 · ${moviTrackLabel(track)}`, value: `movi:${track.id}` })),
 ]);
 
@@ -210,7 +210,7 @@ const selectedSubName = computed(() => {
   if (selectedSub.value === '') {
     return '已关闭';
   }
-  return selectedSub.value.split(/\/|\\/).pop();
+  return fileNameFromUrl(selectedSub.value);
 });
 
 const applyActiveTexts = (time) => {
@@ -259,7 +259,7 @@ const loadSubtitle = async (url) => {
     if (res.ok === false) {
       throw new Error(`HTTP ${res.status}`);
     }
-    const name = url.split(/\/|\\/).pop();
+    const name = fileNameFromUrl(url);
     const text = decodeSubtitle(await res.arrayBuffer());
 
     if (isDanmakuSub(name)) {

@@ -19,7 +19,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// ListTasks 任务列表，翻译与时间轴校准按 Kind 区分
+// ListTasks 任务列表，按 id 倒序分页；before_id 取更早的一页，kind 可过滤任务类型
 func (cb *ControllerBase) ListTasks(c *gin.Context) {
 
 	var err error
@@ -28,10 +28,43 @@ func (cb *ControllerBase) ListTasks(c *gin.Context) {
 		cb.ErrorProcess(c, "ListTasks", err)
 	}()
 
+	const defaultLimit = 50
+	const maxLimit = 200
+
+	limit := defaultLimit
+	if v, perr := strconv.Atoi(c.Query("limit")); perr == nil && v > 0 {
+		limit = v
+	}
+	if limit > maxLimit {
+		limit = maxLimit
+	}
+
+	query := dao.GetDb().Model(&models.TaskRecord{})
+	if beforeID, perr := strconv.ParseUint(c.Query("before_id"), 10, 64); perr == nil && beforeID > 0 {
+		query = query.Where("id < ?", beforeID)
+	}
+	switch c.Query("kind") {
+	case "":
+	case models.TaskKindTranslate:
+		// 旧数据没有 Kind 字段，翻译过滤要带上空值
+		query = query.Where("(kind = ? OR kind = '')", models.TaskKindTranslate)
+	case models.TaskKindTimelineFix:
+		query = query.Where("kind = ?", models.TaskKindTimelineFix)
+	case models.TaskKindDanmaku:
+		query = query.Where("kind = ?", models.TaskKindDanmaku)
+	default:
+		c.JSON(http.StatusOK, backend2.ReplyTaskList{Tasks: make([]backend2.ReplyTaskRecord, 0)})
+		return
+	}
+
 	var records []models.TaskRecord
-	err = dao.GetDb().Order("id desc").Find(&records).Error
+	err = query.Order("id desc").Limit(limit + 1).Find(&records).Error
 	if err != nil {
 		return
+	}
+	hasMore := len(records) > limit
+	if hasMore {
+		records = records[:limit]
 	}
 
 	out := make([]backend2.ReplyTaskRecord, 0, len(records))
@@ -71,7 +104,7 @@ func (cb *ControllerBase) ListTasks(c *gin.Context) {
 		})
 	}
 
-	c.JSON(http.StatusOK, out)
+	c.JSON(http.StatusOK, backend2.ReplyTaskList{Tasks: out, HasMore: hasMore})
 }
 
 // TaskCompare 读回源字幕与译文，按顺序对齐后返回中英对照。

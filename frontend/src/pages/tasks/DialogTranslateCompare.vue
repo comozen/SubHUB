@@ -42,7 +42,7 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import LibraryApi from 'src/api/LibraryApi';
 import { SystemMessage } from 'src/utils/message';
 import { getMediaTitle } from 'src/utils/common';
@@ -118,18 +118,30 @@ const regenerateAss = async () => {
   await fetchCompare(props.recordId);
 };
 
-const pollCompare = async (id, attempt = 0) => {
+// 弹层关闭、切换记录或组件卸载时递增，旧轮询看到 token 变化就退出
+let pollToken = 0;
+
+const pollCompare = async (id, attempt, token) => {
+  if (token !== pollToken) {
+    return;
+  }
   const finished = await fetchCompare(id);
-  if (finished || attempt >= MAX_POLL) {
+  if (finished || attempt >= MAX_POLL || token !== pollToken) {
     return;
   }
   await sleep(POLL_INTERVAL);
-  await pollCompare(id, attempt + 1);
+  await pollCompare(id, attempt + 1, token);
 };
+
+onBeforeUnmount(() => {
+  pollToken += 1;
+});
 
 watch(
   () => [props.modelValue, props.recordId],
   async ([visible, id]) => {
+    pollToken += 1;
+    const token = pollToken;
     if (visible !== true || !id) {
       return;
     }
@@ -139,7 +151,11 @@ watch(
     error.value = '';
     data.value = null;
 
-    await pollCompare(id);
+    await pollCompare(id, 0, token);
+
+    if (token !== pollToken) {
+      return;
+    }
 
     loading.value = false;
 

@@ -18,7 +18,7 @@ class LibraryApi extends BaseApi {
   // 翻译已改成后台任务，接口立即返回记录 ID
   translateEmbeddedSub = (data) => this.http(`/v1/subtitles/translate_embedded`, data, 'POST');
 
-  getTasks = () => this.http('/v1/tasks');
+  getTasks = (params = {}) => this.http('/v1/tasks', params, 'GET');
 
   deleteTask = (id) => this.http(`/v1/tasks/${id}`, {}, 'DELETE');
 

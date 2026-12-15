@@ -62,6 +62,8 @@ func (b *BackEnd) start() {
 
 	err := local_http_proxy_server.SetProxyInfo(settings.Get().AdvancedSettings.ProxySettings.GetInfos())
 	if err != nil {
+		// 没起成功就别留在 running 状态，否则后续 Restart 会去 Shutdown 一个 nil server
+		b.running = false
 		b.logger.Errorln("Set Local Http Proxy Server Error:", err)
 		return
 	}

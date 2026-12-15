@@ -130,6 +130,10 @@
       </q-item>
     </q-list>
 
+    <div v-if="hasMore" class="task-list__more">
+      <q-btn class="csf-btn-ghost" flat label="加载更早的任务" :loading="loadingMore" @click="loadMore" />
+    </div>
+
     <dialog-translate-compare v-model="showCompare" :record-id="compareId" />
   </q-page>
 </template>
@@ -146,9 +150,13 @@ import DialogTranslateCompare from 'pages/tasks/DialogTranslateCompare';
 const $q = useQuasar();
 
 const POLL_INTERVAL = 3000;
+// 首屏和“加载更多”的页大小；轮询时按已加载窗口取数，避免冲掉更早的分页
+const PAGE_SIZE = 30;
 
 const tasks = ref([]);
 const loading = ref(false);
+const loadingMore = ref(false);
+const hasMore = ref(false);
 const keyword = ref('');
 
 const showCompare = ref(false);
@@ -182,7 +190,14 @@ const progressOf = (task) => {
 // 返回多行文案，进度条下方逐行显示
 const progressLines = (task) => {
   if (isTranslate(task) === false) {
-    return [task.status === 'running' ? '校准中…' : '排队中…'];
+    if (task.status !== 'running') {
+      return ['排队中…'];
+    }
+    return [task.kind === 'danmaku' ? '下载中…' : '校准中…'];
+  }
+  // 校时和翻译共用一条串行队列，排在后面的翻译会停留在 pending
+  if (task.status === 'pending') {
+    return ['排队中…'];
   }
   if (task.stage === 'exporting') {
     return ['正在导出字幕轨…'];
@@ -212,7 +227,8 @@ const stopPolling = () => {
 
 async function load() {
   loading.value = true;
-  const [res, err] = await LibraryApi.getTasks();
+  const limit = Math.max(PAGE_SIZE, tasks.value.length);
+  const [res, err] = await LibraryApi.getTasks({ limit });
   loading.value = false;
 
   if (err !== null) {
@@ -221,7 +237,8 @@ async function load() {
     return;
   }
 
-  tasks.value = res ?? [];
+  tasks.value = res?.tasks ?? [];
+  hasMore.value = res?.has_more === true;
 
   const hasActive = tasks.value.some((task) => task.status === 'running' || task.status === 'pending');
   if (hasActive && pollTimer === null) {
@@ -229,6 +246,27 @@ async function load() {
   } else if (hasActive === false) {
     stopPolling();
   }
+}
+
+async function loadMore() {
+  const last = tasks.value[tasks.value.length - 1];
+  if (!last) {
+    return;
+  }
+  loadingMore.value = true;
+  const [res, err] = await LibraryApi.getTasks({ limit: PAGE_SIZE, before_id: last.id });
+  loadingMore.value = false;
+
+  if (err !== null) {
+    SystemMessage.error(err.message);
+    return;
+  }
+
+  // 轮询可能刚插入了新记录，按 id 去重后再接在尾部
+  const seen = new Set(tasks.value.map((task) => task.id));
+  const older = (res?.tasks ?? []).filter((task) => !seen.has(task.id));
+  tasks.value = tasks.value.concat(older);
+  hasMore.value = res?.has_more === true;
 }
 
 const isRunning = (task) => task.status === 'running' || task.status === 'pending';
@@ -305,6 +343,12 @@ onBeforeUnmount(stopPolling);
 .task-list__items {
   margin-top: var(--csf-space-3);
   border-radius: var(--csf-radius-md);
+}
+
+.task-list__more {
+  display: flex;
+  justify-content: center;
+  margin-top: var(--csf-space-3);
 }
 
 .task-list__item {

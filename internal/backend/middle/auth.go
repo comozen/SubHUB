@@ -3,7 +3,9 @@ package middle
 import (
 	"net/http"
 	"strings"
+	"time"
 
+	"github.com/comozen/SubHUB/pkg/mediaurl"
 	"github.com/comozen/SubHUB/pkg/types/backend"
 
 	"github.com/comozen/SubHUB/pkg/common"
@@ -27,6 +29,20 @@ func CheckAuth() gin.HandlerFunc {
 			return
 		}
 		// 向下传递消息
+		context.Next()
+	}
+}
+
+// CheckMediaAuth 媒体文件的签名 URL 校验：sig 绑定具体路径和过期时间，与登录 token 无关，
+// 视频/海报/字幕由浏览器直接请求，带不了 Authorization 头，只能走查询参数
+func CheckMediaAuth() gin.HandlerFunc {
+
+	return func(context *gin.Context) {
+		requestPath := context.Request.URL.Path
+		if mediaurl.Verify(requestPath, context.Query("exp"), context.Query("sig"), time.Now()) == false {
+			context.AbortWithStatus(http.StatusForbidden)
+			return
+		}
 		context.Next()
 	}
 }

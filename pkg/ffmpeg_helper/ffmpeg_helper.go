@@ -2,12 +2,14 @@ package ffmpeg_helper
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strconv"
+	"time"
 
 	"github.com/comozen/SubHUB/pkg/decode"
 
@@ -23,6 +25,13 @@ import (
 	"github.com/tidwall/gjson"
 
 	"strings"
+)
+
+// 子进程的兜底超时：SMB/NFS 卡死或文件损坏时，避免调用方无限阻塞
+const (
+	ffprobeTimeout       = 30 * time.Second // 只读文件头的探测
+	ffmpegExportTimeout  = 10 * time.Minute // 需要全量读写的导出（字幕/音频）
+	ffmpegVersionTimeout = 10 * time.Second // ffmpeg -version
 )
 
 type FFMPEGHelper struct {
@@ -60,7 +69,9 @@ func (f *FFMPEGHelper) ExportFFMPEGInfo(videoFileFullPath string, exportType Exp
 	const args = "-v error -show_format -show_streams -print_format json"
 	cmdArgs := strings.Fields(args)
 	cmdArgs = append(cmdArgs, videoFileFullPath)
-	cmd := exec.Command("ffprobe", cmdArgs...)
+	ctx, cancel := context.WithTimeout(context.Background(), ffprobeTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "ffprobe", cmdArgs...)
 	buf := bytes.NewBufferString("")
 	//指定输出位置
 	cmd.Stderr = buf
@@ -71,6 +82,9 @@ func (f *FFMPEGHelper) ExportFFMPEGInfo(videoFileFullPath string, exportType Exp
 	}
 	err = cmd.Wait()
 	if err != nil {
+		if ctx.Err() == context.DeadlineExceeded {
+			return false, nil, fmt.Errorf("ffprobe 超时（%s）", ffprobeTimeout)
+		}
 		return false, nil, err
 	}
 	// 解析得到的字符串反馈
@@ -171,7 +185,9 @@ func (f *FFMPEGHelper) ExportAudioDurationInfo(audioFileFullPath string) (bool, 
 	const args = "-v error -show_format -show_streams -print_format json -f s16le -ac 1 -ar 16000"
 	cmdArgs := strings.Fields(args)
 	cmdArgs = append(cmdArgs, audioFileFullPath)
-	cmd := exec.Command("ffprobe", cmdArgs...)
+	ctx, cancel := context.WithTimeout(context.Background(), ffprobeTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "ffprobe", cmdArgs...)
 	buf := bytes.NewBufferString("")
 	//指定输出位置
 	cmd.Stderr = buf
@@ -182,6 +198,9 @@ func (f *FFMPEGHelper) ExportAudioDurationInfo(audioFileFullPath string) (bool, 
 	}
 	err = cmd.Wait()
 	if err != nil {
+		if ctx.Err() == context.DeadlineExceeded {
+			return false, 0, fmt.Errorf("ffprobe 超时（%s）", ffprobeTimeout)
+		}
 		return false, 0, err
 	}
 
@@ -557,7 +576,9 @@ func (f *FFMPEGHelper) execFFMPEG(cmds []string) (string, error) {
 	if cmds == nil || len(cmds) == 0 {
 		return "", nil
 	}
-	cmd := exec.Command("ffmpeg", cmds...)
+	ctx, cancel := context.WithTimeout(context.Background(), ffmpegExportTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "ffmpeg", cmds...)
 	buf := bytes.NewBufferString("")
 	//指定输出位置
 	cmd.Stderr = buf
@@ -568,6 +589,9 @@ func (f *FFMPEGHelper) execFFMPEG(cmds []string) (string, error) {
 	}
 	err = cmd.Wait()
 	if err != nil {
+		if ctx.Err() == context.DeadlineExceeded {
+			return buf.String(), fmt.Errorf("ffmpeg 超时（%s）", ffmpegExportTimeout)
+		}
 		return buf.String(), err
 	}
 
@@ -872,7 +896,9 @@ func (f *FFMPEGHelper) addAudioMapArg(subArgs *[]string, index int, audioSaveFul
 func (f *FFMPEGHelper) getVersion(exeName string) (string, error) {
 	const args = "-version"
 	cmdArgs := strings.Fields(args)
-	cmd := exec.Command(exeName, cmdArgs...)
+	ctx, cancel := context.WithTimeout(context.Background(), ffmpegVersionTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, exeName, cmdArgs...)
 	buf := bytes.NewBufferString("")
 	//指定输出位置
 	cmd.Stderr = buf
@@ -883,6 +909,9 @@ func (f *FFMPEGHelper) getVersion(exeName string) (string, error) {
 	}
 	err = cmd.Wait()
 	if err != nil {
+		if ctx.Err() == context.DeadlineExceeded {
+			return "", fmt.Errorf("%s -version 超时（%s）", exeName, ffmpegVersionTimeout)
+		}
 		return "", err
 	}
 
@@ -907,7 +936,9 @@ func (f *FFMPEGHelper) GetVideoDuration(videoFileFullPath string) float64 {
 	const args = "-v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 -i"
 	cmdArgs := strings.Fields(args)
 	cmdArgs = append(cmdArgs, videoFileFullPath)
-	cmd := exec.Command("ffprobe", cmdArgs...)
+	ctx, cancel := context.WithTimeout(context.Background(), ffprobeTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "ffprobe", cmdArgs...)
 	buf := bytes.NewBufferString("")
 	//指定输出位置
 	cmd.Stderr = buf

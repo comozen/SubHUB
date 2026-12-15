@@ -37,7 +37,7 @@ func (cb *ControllerBase) RefreshMainList(c *gin.Context) {
 			Status: "running"})
 		return
 	}
-	cb.videoScanAndRefreshHelperIsRunning = true
+	cb.videoScanStatus.setRunning(true)
 
 	go func() {
 
@@ -54,16 +54,16 @@ func (cb *ControllerBase) RefreshMainList(c *gin.Context) {
 		cb.log.Infoln("---------------------------------")
 
 		defer func() {
-			cb.videoScanAndRefreshHelperIsRunning = false
+			cb.videoScanStatus.setRunning(false)
 			cb.videoScanAndRefreshHelperLocker.Unlock()
 			cb.log.Infoln("Video Scan Finished By webui, cost:", time.Since(startT).Minutes(), "min")
 			cb.log.Infoln("------------------------------------")
 		}()
 
-		cb.videoScanAndRefreshHelperErrMessage = ""
+		cb.videoScanStatus.setErrMessage("")
 		if err2 := cb.rebuildMediaIndex(); err2 != nil {
 			cb.log.Errorln("RefreshMainList", err2)
-			cb.videoScanAndRefreshHelperErrMessage = err2.Error()
+			cb.videoScanStatus.setErrMessage(err2.Error())
 		}
 	}()
 

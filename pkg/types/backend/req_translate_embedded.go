@@ -49,6 +49,12 @@ const (
 	CompareStatusReady     = "ready"
 )
 
+// ReplyTaskList 任务列表分页结果，按 id 倒序，has_more 表示还有更早的记录
+type ReplyTaskList struct {
+	Tasks   []ReplyTaskRecord `json:"tasks"`
+	HasMore bool              `json:"has_more"`
+}
+
 type TranslateCompareCue struct {
 	Start  string `json:"start"`
 	End    string `json:"end"`

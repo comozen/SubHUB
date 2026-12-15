@@ -2,6 +2,7 @@ package v1
 
 import (
 	"net/http"
+	"sync"
 
 	"github.com/comozen/SubHUB/internal/backend/automation"
 	"github.com/comozen/SubHUB/pkg/downloader"
@@ -14,16 +15,40 @@ import (
 )
 
 type ControllerBase struct {
-	log                                 *logrus.Logger
-	fileDownloader                      *file_downloader.FileDownloader
-	downloader                          *downloader.Downloader
-	pathUrlMap                          map[string]string
-	videoListHelper                     *video_list_helper.VideoListHelper
-	pipeline                            *automation.Pipeline
-	videoScanAndRefreshHelperIsRunning  bool
-	videoScanAndRefreshHelperLocker     lock.Lock
-	videoScanAndRefreshHelperErrMessage string
-	restartSignal                       chan interface{}
+	log                             *logrus.Logger
+	fileDownloader                  *file_downloader.FileDownloader
+	downloader                      *downloader.Downloader
+	pathUrlMap                      map[string]string
+	videoListHelper                 *video_list_helper.VideoListHelper
+	pipeline                        *automation.Pipeline
+	videoScanAndRefreshHelperLocker lock.Lock
+	videoScanStatus                 scanStatus
+	restartSignal                   chan interface{}
+}
+
+// scanStatus 扫描状态在后台 goroutine 写、HTTP handler 读，字段由锁保护
+type scanStatus struct {
+	mu         sync.RWMutex
+	running    bool
+	errMessage string
+}
+
+func (s *scanStatus) setRunning(running bool) {
+	s.mu.Lock()
+	s.running = running
+	s.mu.Unlock()
+}
+
+func (s *scanStatus) setErrMessage(message string) {
+	s.mu.Lock()
+	s.errMessage = message
+	s.mu.Unlock()
+}
+
+func (s *scanStatus) get() (running bool, errMessage string) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.running, s.errMessage
 }
 
 func NewControllerBase(

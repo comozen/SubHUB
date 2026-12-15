@@ -3,6 +3,7 @@ package backend
 import (
 	"fmt"
 	"net/http"
+	"os"
 
 	"github.com/comozen/SubHUB/internal/backend/controllers/base"
 	v1 "github.com/comozen/SubHUB/internal/backend/controllers/v1"
@@ -43,17 +44,19 @@ func InitRouter(
 
 	// --------------------------------------------------
 	// 静态文件服务器
+	// 媒体文件只接受带有效签名的 URL（视频/字幕/海报均由浏览器直接请求）
+	mediaRoutes := router.Group("/", middle.CheckMediaAuth())
 	// 添加电影的
 	for i, path := range settings.Get().CommonSettings.MoviePaths {
 		nowUrl := "/movie_dir_" + fmt.Sprintf("%d", i)
 		cbV1.SetPathUrlMapItem(path, nowUrl)
-		router.StaticFS(nowUrl, http.Dir(path))
+		mediaRoutes.StaticFS(nowUrl, noDirListingFS{http.Dir(path)})
 	}
 	// 添加连续剧的
 	for i, path := range settings.Get().CommonSettings.SeriesPaths {
 		nowUrl := "/series_dir_" + fmt.Sprintf("%d", i)
 		cbV1.SetPathUrlMapItem(path, nowUrl)
-		router.StaticFS(nowUrl, http.Dir(path))
+		mediaRoutes.StaticFS(nowUrl, noDirListingFS{http.Dir(path)})
 	}
 
 	// --------------------------------------------------
@@ -79,7 +82,7 @@ func InitRouter(
 
 	router.POST("/check-tmdb-api-settings", cbBase.CheckTmdbApiHandler)
 
-	router.POST("/check-ai-settings", cbBase.CheckAiSettingsHandler)
+	router.POST("/check-ai-settings", middle.CheckAuth(), cbBase.CheckAiSettingsHandler)
 
 	// v1路由: /v1/xxx
 	GroupV1 := router.Group("/" + cbV1.GetVersion())
@@ -129,4 +132,26 @@ func InitRouter(
 	}
 
 	return cbBase, cbV1
+}
+
+// noDirListingFS 只允许请求具体文件，目录请求一律 404，避免媒体库被目录浏览
+type noDirListingFS struct {
+	http.FileSystem
+}
+
+func (f noDirListingFS) Open(name string) (http.File, error) {
+	file, err := f.FileSystem.Open(name)
+	if err != nil {
+		return nil, err
+	}
+	info, err := file.Stat()
+	if err != nil {
+		_ = file.Close()
+		return nil, err
+	}
+	if info.IsDir() {
+		_ = file.Close()
+		return nil, os.ErrNotExist
+	}
+	return file, nil
 }

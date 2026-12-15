@@ -31,6 +31,7 @@
 import { computed, ref, watch } from 'vue';
 import { getUrl } from 'pages/library/use-library';
 import { decodeSubtitle, parseSubtitle } from 'src/utils/subtitle';
+import { fileNameFromUrl } from 'src/utils/common';
 
 const props = defineProps({
   modelValue: Boolean,
@@ -49,7 +50,7 @@ const loading = ref(false);
 const error = ref('');
 const cues = ref([]);
 
-const fileName = computed(() => props.name ?? (props.url ?? '').split(/\/|\\/).pop());
+const fileName = computed(() => props.name ?? fileNameFromUrl(props.url));
 
 watch(
   () => [props.modelValue, props.url],

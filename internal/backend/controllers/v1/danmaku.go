@@ -17,11 +17,12 @@ import (
 	"github.com/comozen/SubHUB/pkg/danmaku"
 	"github.com/comozen/SubHUB/pkg/decode"
 	"github.com/comozen/SubHUB/pkg/settings"
+	"github.com/comozen/SubHUB/pkg/taskqueue"
 	"github.com/gin-gonic/gin"
 )
 
 // 按站串行、跨站并行的下载队列（进程级单例）
-var danmakuQueue = danmaku.NewSerialQueue()
+var danmakuQueue = taskqueue.NewKeyed()
 
 type danmakuSiteResult struct {
 	ProviderID string                  `json:"provider_id"`

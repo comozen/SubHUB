@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 
 	"github.com/comozen/SubHUB/pkg"
+	"github.com/comozen/SubHUB/pkg/path_helper"
 	backend2 "github.com/comozen/SubHUB/pkg/types/backend"
 
 	"github.com/comozen/SubHUB/pkg/strcut_json"
@@ -224,7 +225,7 @@ func (d *Downloader) SetMovieAndSeasonInfoV2(mainList *backend2.NormalScanVideoR
 			oneMovieDirRootPath := movieDirRootPath.(string)
 			for _, movieFPath := range moviesFPath.([]string) {
 				movieInfos = append(movieInfos, backend2.MovieInfoV2{
-					Name:             filepath.Base(movieFPath),
+					Name:             path_helper.MovieDisplayName(movieFPath, oneMovieDirRootPath),
 					MainRootDirFPath: oneMovieDirRootPath,
 					VideoFPath:       movieFPath,
 				})

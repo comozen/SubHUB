@@ -19,6 +19,7 @@ import (
 	"github.com/comozen/SubHUB/pkg/sub_parser_hub"
 
 	"github.com/comozen/SubHUB/pkg/sub_helper"
+	"github.com/comozen/SubHUB/pkg/taskqueue"
 
 	"github.com/sirupsen/logrus"
 
@@ -144,20 +145,20 @@ func (m *ManualUploadSub2Local) processSub(job *Job) error {
 		m.workingJob = nil
 		m.addLocker.Unlock()
 
+		if job.Mode == "fix_timeline_only" {
+			// 校时任务已转交全局串行队列，结果由 runTimelineFix 写回
+			return
+		}
+
 		// 落库的任务（时间轴校准）把结果写回任务表
 		m.syncTaskRecord(job, err, successMsg)
 	}()
 
-	m.markTaskRunning(job)
-
 	if job.Mode == "fix_timeline_only" {
-		msg, fixErr := m.saveSubHelper.FixSubFileTimeline(job.VideoFPath, job.SubFPath)
-		if fixErr != nil {
-			err = errors.New("FixSubFileTimeline," + job.VideoFPath + "," + job.SubFPath + "," + fixErr.Error())
-			return err
-		}
-		successMsg = msg
-		go m.refreshMediaServerOneVideoSubList(job.VideoFPath)
+		// 校时与翻译共用一条串行队列，这里只负责入队，不占住上传队列
+		taskqueue.Submit(func() {
+			m.runTimelineFix(job)
+		})
 		return nil
 	}
 
@@ -261,17 +262,41 @@ func (m *ManualUploadSub2Local) refreshMediaServerOneVideoSubList(videoFPath str
 	}
 }
 
-// markTaskRunning 任务开始执行时把状态从排队改成执行中
-func (m *ManualUploadSub2Local) markTaskRunning(job *Job) {
-	if job.TaskID == 0 {
+// runTimelineFix 在全局串行队列里执行时间轴校准；排队期间被终止或删除的任务直接跳过
+func (m *ManualUploadSub2Local) runTimelineFix(job *Job) {
+
+	if m.markTaskRunning(job) == false {
+		m.log.Infoln("timeline fix skipped, task cancelled or deleted:", job.TaskID)
 		return
 	}
-	err := dao.GetDb().Model(&models.TaskRecord{}).
-		Where("id = ? AND status = ?", job.TaskID, models.TaskStatusPending).
-		Update("status", models.TaskStatusRunning).Error
-	if err != nil {
-		m.log.Errorln("markTaskRunning", job.TaskID, err)
+
+	msg, fixErr := m.saveSubHelper.FixSubFileTimeline(job.VideoFPath, job.SubFPath)
+	var runErr error
+	if fixErr != nil {
+		runErr = errors.New("FixSubFileTimeline," + job.VideoFPath + "," + job.SubFPath + "," + fixErr.Error())
+		m.log.Error(runErr)
 	}
+
+	m.syncTaskRecord(job, runErr, msg)
+	if runErr != nil {
+		return
+	}
+	go m.refreshMediaServerOneVideoSubList(job.VideoFPath)
+}
+
+// markTaskRunning 任务开始执行时把状态从排队改成执行中；返回 false 表示记录已终止或删除
+func (m *ManualUploadSub2Local) markTaskRunning(job *Job) bool {
+	if job.TaskID == 0 {
+		return true
+	}
+	result := dao.GetDb().Model(&models.TaskRecord{}).
+		Where("id = ? AND status = ?", job.TaskID, models.TaskStatusPending).
+		Update("status", models.TaskStatusRunning)
+	if result.Error != nil {
+		m.log.Errorln("markTaskRunning", job.TaskID, result.Error)
+		return false
+	}
+	return result.RowsAffected > 0
 }
 
 // syncTaskRecord 把任务结果写回任务表；记录被删除或已终止时不覆盖

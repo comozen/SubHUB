@@ -63,7 +63,9 @@ func InitDb() error {
 	if pkg.IsDir(dbDir) == false {
 		_ = os.MkdirAll(dbDir, os.ModePerm)
 	}
-	db, err = gorm.Open(sqlite.Open(nowDbFileName), &gorm.Config{})
+	// WAL + busy_timeout：弹幕/翻译/索引等并发任务同时写库时等锁而不是直接报 database is locked
+	dsn := fmt.Sprintf("file:%s?_journal_mode=WAL&_busy_timeout=5000", filepath.ToSlash(nowDbFileName))
+	db, err = gorm.Open(sqlite.Open(dsn), &gorm.Config{})
 	if err != nil {
 		return errors.New(fmt.Sprintf("failed to connect database, %s", err.Error()))
 	}

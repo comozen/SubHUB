@@ -1,3 +1,5 @@
+import { fileNameFromUrl } from 'src/utils/common';
+
 /**
  * 从文件名中获取第几集
  * @param filename
@@ -21,7 +23,7 @@ export const getEpisode = (filename) => {
  * @param {string} pathOrName 字幕路径、URL 或文件名
  * @returns {boolean}
  */
-export const isDanmakuSub = (pathOrName) => /danmu/i.test(String(pathOrName).split(/\/|\\/).pop());
+export const isDanmakuSub = (pathOrName) => /danmu/i.test(fileNameFromUrl(pathOrName));
 
 /**
  * 列表中是否存在非弹幕（对白）字幕，用于「已匹配字幕」口径
@@ -69,7 +71,7 @@ export const groupSubtitles = (urlList = []) => {
   ];
 
   urlList.forEach((url, index) => {
-    const name = url.split(/\/|\\/).pop();
+    const name = fileNameFromUrl(url);
     groups[isDanmakuSub(name) ? 1 : 0].items.push({ url, name, index });
   });
 

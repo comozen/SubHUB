@@ -2,6 +2,7 @@ package sub_timeline_fixer
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"math"
@@ -11,6 +12,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/comozen/SubHUB/pkg"
 
@@ -26,6 +28,12 @@ import (
 	"github.com/emirpasic/gods/maps/treemap"
 	"github.com/emirpasic/gods/utils"
 	"github.com/sirupsen/logrus"
+)
+
+// ffsubsync 要抽音频再做对齐，长片可能跑很久；只做兜底，避免 SMB 卡死时任务永远不结束
+const (
+	ffsubsyncTimeout        = 30 * time.Minute
+	ffsubsyncVersionTimeout = 10 * time.Second
 )
 
 type SubTimelineFixerHelperEx struct {
@@ -383,11 +391,16 @@ func (s *SubTimelineFixerHelperEx) processWithFFSubSync(videoFileFullPath, srcSu
 	if err != nil {
 		return "", err
 	}
-	cmd := exec.Command(ffsubsyncBin, args...)
+	ctx, cancel := context.WithTimeout(context.Background(), ffsubsyncTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, ffsubsyncBin, args...)
 	output := bytes.NewBuffer(nil)
 	cmd.Stdout = output
 	cmd.Stderr = output
 	if err := cmd.Run(); err != nil && pkg.IsFile(tmpOutputPath) == false {
+		if ctx.Err() == context.DeadlineExceeded {
+			return "", fmt.Errorf("ffsubsync 超时（%s）; output=%s", ffsubsyncTimeout, strings.TrimSpace(output.String()))
+		}
 		return "", fmt.Errorf("ffsubsync failed: %w; output=%s", err, strings.TrimSpace(output.String()))
 	}
 	if pkg.IsFile(tmpOutputPath) == false {
@@ -530,11 +543,16 @@ func getFFSubSyncVersion() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	cmd := exec.Command(ffsubsyncBin, "--version")
+	ctx, cancel := context.WithTimeout(context.Background(), ffsubsyncVersionTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, ffsubsyncBin, "--version")
 	buf := bytes.NewBuffer(nil)
 	cmd.Stdout = buf
 	cmd.Stderr = buf
 	if err := cmd.Run(); err != nil {
+		if ctx.Err() == context.DeadlineExceeded {
+			return "", fmt.Errorf("ffsubsync --version 超时（%s）", ffsubsyncVersionTimeout)
+		}
 		return "", err
 	}
 	return strings.TrimSpace(buf.String()), nil

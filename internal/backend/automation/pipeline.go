@@ -63,8 +63,10 @@ func (p *Pipeline) Publish(ev Event) {
 func (p *Pipeline) flush() {
 	p.mu.Lock()
 	if p.running {
-		// 上一轮缓存重建还没结束，本轮事件留到下一轮
-		p.timer = time.AfterFunc(p.debounce, p.flush)
+		// 上一轮缓存重建还没结束，本轮事件留到下一轮；没有待处理事件就不用再排队
+		if len(p.pending) > 0 {
+			p.timer = time.AfterFunc(p.debounce, p.flush)
+		}
 		p.mu.Unlock()
 		return
 	}
@@ -82,6 +84,11 @@ func (p *Pipeline) flush() {
 		}
 		p.mu.Unlock()
 	}()
+
+	if len(events) == 0 {
+		// 空轮次不重建缓存，避免无谓的索引和媒体服务器请求
+		return
+	}
 
 	if err := p.index(context.Background(), events); err != nil {
 		p.log.Errorln("pipeline index failed, skip downstream steps:", err)

@@ -59,17 +59,29 @@ const pollRefreshStatusOnce = async () => {
   return getLibraryRefreshStatus();
 };
 
+// 路由切走或重新发起刷新时递增，旧轮询看到 token 变化就退出
+let refreshStatusPollToken = 0;
+
+export const stopLibraryStatusPolling = () => {
+  refreshStatusPollToken += 1;
+};
+
 export const checkLibraryRefreshStatus = async () => {
+  refreshStatusPollToken += 1;
+  const token = refreshStatusPollToken;
   libraryRefreshStatus.value = null;
 
   // 接口失败（比如掉登录）就不再轮询，重新登录后页面会重新拉列表
-  if ((await getLibraryRefreshStatus()) === false) {
+  if ((await getLibraryRefreshStatus()) === false || token !== refreshStatusPollToken) {
     return;
   }
 
   while (libraryRefreshStatus.value === 'running') {
     // eslint-disable-next-line no-await-in-loop
     if ((await pollRefreshStatusOnce()) === false) {
+      return;
+    }
+    if (token !== refreshStatusPollToken) {
       return;
     }
   }
@@ -97,11 +109,12 @@ export const getSubtitleUploadList = async () => {
 };
 
 export const getTimelineFixTasks = async () => {
-  const [res, err] = await LibraryApi.getTasks();
+  // 校时状态只看最近一页的校时任务，不需要把任务列表全量拉下来
+  const [res, err] = await LibraryApi.getTasks({ limit: 100, kind: 'timeline_fix' });
   if (err !== null) {
     return false;
   }
-  timelineFixTasks.value = (res ?? []).filter((item) => item.kind === 'timeline_fix');
+  timelineFixTasks.value = res?.tasks ?? [];
   return true;
 };
 
@@ -156,6 +169,7 @@ export const useLibrary = () => {
 
   onBeforeUnmount(() => {
     clearInterval(getSubtitleUploadListTimer);
+    stopLibraryStatusPolling();
   });
 
   return {

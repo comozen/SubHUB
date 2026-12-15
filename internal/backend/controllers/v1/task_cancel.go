@@ -30,9 +30,9 @@ func (cb *ControllerBase) CancelTask(c *gin.Context) {
 		cancel.(context.CancelFunc)()
 	}
 
-	// 先落状态，避免后台任务还没响应时前端仍显示进行中
+	// 先落状态，避免后台任务还没响应时前端仍显示进行中；排队中的任务同样可以终止
 	err = dao.GetDb().Model(&models.TaskRecord{}).
-		Where("id = ? AND status = ?", recordID, models.TaskStatusRunning).
+		Where("id = ? AND status IN ?", recordID, []string{models.TaskStatusPending, models.TaskStatusRunning}).
 		Updates(map[string]interface{}{
 			"status":        models.TaskStatusCancelled,
 			"error_message": "用户已终止",

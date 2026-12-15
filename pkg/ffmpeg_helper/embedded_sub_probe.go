@@ -2,6 +2,7 @@ package ffmpeg_helper
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
@@ -84,11 +85,16 @@ func probeEmbeddedTextSubs(videoFileFullPath string) ([]EmbeddedSubInfo, error) 
 	const args = "-v error -select_streams s -show_entries stream=index,codec_name:stream_tags=language,title:stream_disposition=default,forced -of json"
 	cmdArgs := strings.Fields(args)
 	cmdArgs = append(cmdArgs, videoFileFullPath)
-	cmd := exec.Command("ffprobe", cmdArgs...)
+	ctx, cancel := context.WithTimeout(context.Background(), ffprobeTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "ffprobe", cmdArgs...)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
+		if ctx.Err() == context.DeadlineExceeded {
+			return nil, fmt.Errorf("ffprobe 超时（%s）: %s", ffprobeTimeout, videoFileFullPath)
+		}
 		return nil, fmt.Errorf("%s %s", err.Error(), stderr.String())
 	}
 
@@ -121,12 +127,17 @@ func ExportEmbeddedSubContent(videoFileFullPath string, streamIndex int) (string
 		return "", fmt.Errorf("invalid stream index %d", streamIndex)
 	}
 
-	cmd := exec.Command("ffmpeg", "-v", "error", "-i", videoFileFullPath,
+	ctx, cancel := context.WithTimeout(context.Background(), ffmpegExportTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "ffmpeg", "-v", "error", "-i", videoFileFullPath,
 		"-map", fmt.Sprintf("0:%d", streamIndex), "-c", "copy", "-f", "srt", "-")
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
+		if ctx.Err() == context.DeadlineExceeded {
+			return "", fmt.Errorf("ffmpeg 导出字幕超时（%s）: %s", ffmpegExportTimeout, videoFileFullPath)
+		}
 		return "", fmt.Errorf("%s %s", err.Error(), stderr.String())
 	}
 

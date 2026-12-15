@@ -15,6 +15,7 @@ import (
 	"github.com/comozen/SubHUB/pkg/local_http_proxy_server"
 	"github.com/comozen/SubHUB/pkg/settings"
 	"github.com/comozen/SubHUB/pkg/sub_translate"
+	"github.com/comozen/SubHUB/pkg/taskqueue"
 	"github.com/comozen/SubHUB/pkg/translate_eval"
 
 	backend2 "github.com/comozen/SubHUB/pkg/types/backend"
@@ -98,12 +99,11 @@ func (cb *ControllerBase) acceptTranslate(videoFPath string, streamIndex int, ou
 		SourceLang:  sourceLang,
 		TargetLang:  "zh",
 		ModelName:   aiSettings.Model,
-		Status:      models.TaskStatusRunning,
-		Stage:       models.TranslateStageExporting,
-		BatchSize:   aiSettings.BatchSize,
+		// 校时与翻译共用一个串行队列，真正开始执行时才切成 running
+		Status:    models.TaskStatusPending,
+		BatchSize: aiSettings.BatchSize,
 	}
 	if len(reusedCues) > 0 {
-		record.Stage = models.TranslateStageAnalyzing
 		record.TotalCues = len(reusedCues)
 		record.CueCount = len(reusedCues)
 		// 复用源字幕时把缓存文本一起带过来，否则对照会回退去重新导出
@@ -126,7 +126,10 @@ func (cb *ControllerBase) acceptTranslate(videoFPath string, streamIndex int, ou
 	ctx, cancel := context.WithCancel(context.Background())
 	translateTasks.Store(record.ID, cancel)
 
-	go cb.runTranslate(ctx, record.ID, videoFPath, streamIndex, client, aiSettings.BatchSize, reusedCues, outputFormat)
+	// 与校时任务共用串行队列：一次只跑一个，后面的按序等待
+	taskqueue.Submit(func() {
+		cb.runTranslate(ctx, record.ID, videoFPath, streamIndex, client, aiSettings.BatchSize, reusedCues, outputFormat)
+	})
 
 	return record, nil
 }
@@ -143,6 +146,29 @@ func (cb *ControllerBase) runTranslate(ctx context.Context, recordID uint, video
 		if err := db.Model(&models.TaskRecord{}).Where("id = ?", recordID).Updates(values).Error; err != nil {
 			cb.log.Errorln("runTranslate.UpdateRecord", recordID, err)
 		}
+	}
+
+	// 排队期间被终止或删除的任务直接跳过
+	if ctx.Err() != nil {
+		return
+	}
+
+	startStage := models.TranslateStageExporting
+	if len(reusedCues) > 0 {
+		startStage = models.TranslateStageAnalyzing
+	}
+	markResult := db.Model(&models.TaskRecord{}).
+		Where("id = ? AND status = ?", recordID, models.TaskStatusPending).
+		Updates(map[string]interface{}{
+			"status": models.TaskStatusRunning,
+			"stage":  startStage,
+		})
+	if markResult.Error != nil {
+		cb.log.Errorln("runTranslate.MarkRunning", recordID, markResult.Error)
+	}
+	if markResult.RowsAffected == 0 {
+		cb.log.Infoln("runTranslate skipped, task cancelled or deleted:", recordID)
+		return
 	}
 
 	fail := func(reason string) {

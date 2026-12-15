@@ -14,13 +14,15 @@ func (cb *ControllerBase) RefreshVideoListStatusHandler(c *gin.Context) {
 		cb.ErrorProcess(c, "RefreshVideoListStatusHandler", err)
 	}()
 
+	running, errMessage := cb.videoScanStatus.get()
+
 	status := "running"
-	if cb.videoScanAndRefreshHelperIsRunning == false {
+	if running == false {
 		status = "stopped"
 	}
 
 	c.JSON(http.StatusOK, backend2.ReplyRefreshVideoList{
 		Status:     status,
-		ErrMessage: cb.videoScanAndRefreshHelperErrMessage})
+		ErrMessage: errMessage})
 	return
 }

@@ -11,6 +11,7 @@ import (
 	"github.com/comozen/SubHUB/pkg"
 	"github.com/comozen/SubHUB/pkg/decode"
 	mediaServerHelper "github.com/comozen/SubHUB/pkg/logic/media_server_helper"
+	"github.com/comozen/SubHUB/pkg/path_helper"
 	"github.com/comozen/SubHUB/pkg/search"
 	"github.com/comozen/SubHUB/pkg/settings"
 	"github.com/comozen/SubHUB/pkg/sub_helper"
@@ -32,9 +33,9 @@ func (cb *ControllerBase) runIndexStep(ctx context.Context, events []automation.
 	if cb.videoScanAndRefreshHelperLocker.Lock() == false {
 		return errors.New("媒体库正在扫描，跳过本次索引")
 	}
-	cb.videoScanAndRefreshHelperIsRunning = true
+	cb.videoScanStatus.setRunning(true)
 	defer func() {
-		cb.videoScanAndRefreshHelperIsRunning = false
+		cb.videoScanStatus.setRunning(false)
 		cb.videoScanAndRefreshHelperLocker.Unlock()
 	}()
 
@@ -131,7 +132,7 @@ func matchMediaRoot(roots []string, videoFPath string) string {
 func (cb *ControllerBase) indexOneMovie(target ingestTarget) error {
 
 	added, err := cb.downloader.AppendMovieToMainList(backend2.MovieInfoV2{
-		Name:             filepath.Base(target.videoFPath),
+		Name:             path_helper.MovieDisplayName(target.videoFPath, target.mainRootPath),
 		MainRootDirFPath: target.mainRootPath,
 		VideoFPath:       target.videoFPath,
 	})
