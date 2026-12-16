@@ -56,4 +56,11 @@ const exportSettings = () => {
     display: block !important;
   }
 }
+
+// 触屏没有 hover，复制按钮必须常显，否则手机上根本点不到
+@media (hover: none), (pointer: coarse) {
+  .code-area .copy-btn {
+    display: block !important;
+  }
+}
 </style>

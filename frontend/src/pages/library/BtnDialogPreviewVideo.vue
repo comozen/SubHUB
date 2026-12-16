@@ -108,13 +108,6 @@
             <span>正在加载播放器…</span>
           </div>
 
-          <div
-            v-if="!isDanmaku && activeTexts.length"
-            class="preview-dialog__subtitle"
-            :style="{ fontSize: `${subFontSize}px` }"
-          >
-            <p v-for="(text, index) in activeTexts" :key="index">{{ text }}</p>
-          </div>
           <DanmakuOverlay
             v-if="isDanmaku && danmakuParsed"
             :parsed="danmakuParsed"
@@ -128,7 +121,7 @@
 </template>
 
 <script setup>
-import { computed, defineAsyncComponent, ref } from 'vue';
+import { computed, defineAsyncComponent, onBeforeUnmount, ref, watch } from 'vue';
 import { LocalStorage } from 'quasar';
 import { getUrl } from 'pages/library/use-library';
 import { decodeSubtitle, parseSubtitle, subTimeToSeconds, isDanmakuSub } from 'src/utils/subtitle';
@@ -187,6 +180,51 @@ const readCurrentTime = () => moviEl.value?.currentTime ?? 0;
 const subFontSize = ref(Number(LocalStorage.getItem('previewSubFontSize')) || 28);
 // 外部打开时指定要选中的内嵌轨（id 是容器流索引，label/language 用于兜底匹配）
 const pendingTrackHint = ref(null);
+
+// 对白字幕层和弹幕层一样挂进播放器的 shadowRoot：全屏元素是播放器本体，
+// 留在 stage 里全屏时不会渲染；shadowRoot 内 scoped CSS 进不去，所以样式全部内联。
+// 节点由脚本创建、不写进模板：模板节点一旦被移出 stage，Vue 再插入它的兄弟节点会抛 insertBefore
+const subtitleRootEl = document.createElement('div');
+subtitleRootEl.style.cssText = 'position:absolute;inset:0;z-index:3;pointer-events:none;display:none;';
+const subtitleBoxEl = document.createElement('div');
+subtitleBoxEl.style.cssText =
+  'position:absolute;left:0;right:0;bottom:64px;padding:0 var(--csf-space-5);' +
+  'color:var(--csf-on-media);line-height:1.3;text-align:center;' +
+  'text-shadow:var(--csf-on-media-shadow) 1px 0 1px,var(--csf-on-media-shadow) 0 1px 1px,' +
+  'var(--csf-on-media-shadow) -1px 0 1px,var(--csf-on-media-shadow) 0 -1px 1px;';
+subtitleBoxEl.style.fontSize = `${subFontSize.value}px`;
+subtitleRootEl.appendChild(subtitleBoxEl);
+
+watch(moviEl, (el) => {
+  const target = el?.shadowRoot;
+  if (!target) {
+    subtitleRootEl.remove();
+    return;
+  }
+  if (subtitleRootEl.parentNode !== target) {
+    target.appendChild(subtitleRootEl);
+  }
+});
+
+watch(subFontSize, (size) => {
+  subtitleBoxEl.style.fontSize = `${size}px`;
+});
+
+watch([activeTexts, isDanmaku], ([texts, danmaku]) => {
+  subtitleRootEl.style.display = danmaku || texts.length === 0 ? 'none' : 'block';
+  subtitleBoxEl.replaceChildren(
+    ...texts.map((text) => {
+      const line = document.createElement('p');
+      line.style.cssText = 'margin:4px 0 0;white-space:pre-wrap;word-break:break-word;';
+      line.textContent = text;
+      return line;
+    })
+  );
+});
+
+onBeforeUnmount(() => {
+  subtitleRootEl.remove();
+});
 
 let lastKnownTime = 0;
 let fullscreenRestoreUntil = 0;
@@ -663,28 +701,6 @@ const handleBeforeShow = () => {
   display: block;
   width: 100%;
   height: 100%;
-}
-
-/* 字幕层作为播放器兄弟节点，必须高于播放器自己的层叠上下文才不会被盖住 */
-.preview-dialog__subtitle {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 64px;
-  z-index: 30;
-  padding: 0 var(--csf-space-5);
-  color: var(--csf-on-media);
-  line-height: 1.3;
-  text-align: center;
-  text-shadow: var(--csf-on-media-shadow) 1px 0 1px, var(--csf-on-media-shadow) 0 1px 1px,
-    var(--csf-on-media-shadow) -1px 0 1px, var(--csf-on-media-shadow) 0 -1px 1px;
-  pointer-events: none;
-}
-
-.preview-dialog__subtitle p {
-  margin: 4px 0 0;
-  white-space: pre-wrap;
-  word-break: break-word;
 }
 
 .preview-dialog__error {

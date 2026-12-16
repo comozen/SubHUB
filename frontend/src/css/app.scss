@@ -713,6 +713,13 @@ a {
   gap: var(--csf-space-1);
 }
 
+/* 触屏下 40px 的图标按钮只隔 4px 极易误触，间距放大到 8px */
+@media (pointer: coarse) {
+  .csf-drawer-row__actions {
+    gap: var(--csf-space-2);
+  }
+}
+
 /* 窄屏铺满：两级抽屉同宽，切换时不会露出下面那层 */
 @media (max-width: 599px) {
   .q-dialog__inner--left .csf-drawer {

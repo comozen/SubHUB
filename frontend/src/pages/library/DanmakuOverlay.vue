@@ -35,6 +35,8 @@ let raf = 0;
 let ro = null;
 let scaleX = 1;
 let scaleY = 1;
+let offsetX = 0;
+let offsetY = 0;
 let events = [];
 let starts = [];
 let maxDuration = 0;
@@ -74,12 +76,22 @@ const clearNodes = () => {
 const measure = () => {
   const el = rootRef.value;
   if (!el) return;
-  scaleX = el.clientWidth / (props.parsed?.playResX || 1920);
-  scaleY = el.clientHeight / (props.parsed?.playResY || 1080);
+  const playResX = props.parsed?.playResX || 1920;
+  const playResY = props.parsed?.playResY || 1080;
+  // overlay 铺满播放器容器，画面可能是信箱化的：按画面实际显示区域等比缩放并居中，
+  // 否则竖屏全屏时容器高度远大于画面高度，字号和纵向位置会被放大数倍
+  const scale = Math.min(el.clientWidth / playResX, el.clientHeight / playResY);
+  scaleX = scale;
+  scaleY = scale;
+  offsetX = (el.clientWidth - playResX * scale) / 2;
+  offsetY = (el.clientHeight - playResY * scale) / 2;
   const fontSize = currentFontSize();
   activeNodes.forEach((node) => {
     node.el.style.fontSize = fontSize;
   });
+  // 暂停时 frame() 见到时间没变会直接跳过，缩放变了就得强制重算一遍位置，
+  // 否则竖屏全屏后弹幕还停在窗口态的坐标上
+  lastTime = -1;
 };
 
 const frame = () => {
@@ -114,7 +126,7 @@ const frame = () => {
         x = ev.x1 + (ev.x2 - ev.x1) * p;
         y = ev.y1 + (ev.y2 - ev.y1) * p;
       }
-      node.el.style.transform = `translate(${x * scaleX}px, ${y * scaleY}px)`;
+      node.el.style.transform = `translate(${offsetX + x * scaleX}px, ${offsetY + y * scaleY}px)`;
     }
   }
 
