@@ -20,32 +20,37 @@
 
       <q-separator />
 
+      <q-card-section v-if="warnings.length" class="compare-dialog__warnings">
+        <div class="compare-dialog__warnings-head">检测到 {{ warnings.length }} 处质量问题</div>
+        <ul class="compare-dialog__warnings-list">
+          <li v-for="(w, i) in warnings.slice(0, 50)" :key="i">{{ w.message }}</li>
+          <li v-if="warnings.length > 50">… 还有 {{ warnings.length - 50 }} 条</li>
+        </ul>
+      </q-card-section>
+
       <q-card-section class="compare-dialog__body">
         <div v-if="loading" class="csf-overlay__empty">{{ loadingText }}</div>
         <div v-else-if="error" class="csf-overlay__empty text-negative">{{ error }}</div>
         <div v-else-if="cues.length === 0" class="csf-overlay__empty">没有可对照的字幕</div>
 
-        <template v-else>
-          <div v-if="warnings.length" class="compare-dialog__warnings">
-            <div class="compare-dialog__warnings-head">检测到 {{ warnings.length }} 处质量问题</div>
-            <ul class="compare-dialog__warnings-list">
-              <li v-for="(w, i) in warnings.slice(0, 50)" :key="i">{{ w.message }}</li>
-              <li v-if="warnings.length > 50">… 还有 {{ warnings.length - 50 }} 条</li>
-            </ul>
-          </div>
+        <q-virtual-scroll
+          v-else
+          :items="cues"
+          :virtual-scroll-item-size="72"
+          :virtual-scroll-slice-ratio-before="4"
+          :virtual-scroll-slice-ratio-after="4"
+          class="compare-dialog__list"
+        >
+          <template #default="{ item }">
+            <q-item dense class="compare-dialog__row">
+              <q-item-section side class="compare-dialog__time">{{ item.start }}</q-item-section>
 
-          <q-virtual-scroll :items="cues" separator class="compare-dialog__list">
-            <template #default="{ item }">
-              <q-item dense class="compare-dialog__row">
-                <q-item-section side class="compare-dialog__time">{{ item.start }}</q-item-section>
+              <q-item-section class="compare-dialog__source" :title="item.source">{{ item.source }}</q-item-section>
 
-                <q-item-section class="compare-dialog__source">{{ item.source }}</q-item-section>
-
-                <q-item-section class="compare-dialog__target">{{ item.target }}</q-item-section>
-              </q-item>
-            </template>
-          </q-virtual-scroll>
-        </template>
+              <q-item-section class="compare-dialog__target" :title="item.target">{{ item.target }}</q-item-section>
+            </q-item>
+          </template>
+        </q-virtual-scroll>
       </q-card-section>
     </q-card>
   </q-dialog>
@@ -191,20 +196,18 @@ watch(
   max-height: 92vh;
 }
 
-/* 头部固定，只有对照列表滚动 */
+/* 头部固定，只有对照列表滚动；body 用固定高度（不随卡片撑高）、列表 height:100%，确保虚拟滚动稳定 */
 .compare-dialog__body {
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   min-height: 0;
   height: min(70vh, 640px);
   padding: 0;
-  display: flex;
-  flex-direction: column;
 }
 
-/* 质量问题区在条目上方，限高可滚，不挤占过多列表空间 */
+/* 质量问题条带在条目上方，独立于 body，限高可滚，不参与列表高度 */
 .compare-dialog__warnings {
   flex: 0 0 auto;
-  max-height: 38%;
+  max-height: 30vh;
   overflow-y: auto;
   padding: var(--csf-space-2) var(--csf-space-5);
   border-bottom: 1px solid var(--csf-border-subtle, rgba(0, 0, 0, 0.08));
@@ -227,37 +230,44 @@ watch(
 }
 
 .compare-dialog__list {
-  flex: 1 1 auto;
-  min-height: 0;
+  height: 100%;
 }
 
+/* 固定行高：与 q-virtual-scroll item-size(72) 一致，消除变高行测量抖动 */
 .compare-dialog__row {
-  align-items: flex-start;
-  padding: var(--csf-space-2) var(--csf-space-5);
+  height: 72px;
+  box-sizing: border-box;
+  align-items: center;
+  padding: 0 var(--csf-space-5);
+  border-bottom: 1px solid var(--csf-border-subtle, rgba(0, 0, 0, 0.08));
+  overflow: hidden;
 }
 
 .compare-dialog__time {
   width: 96px;
-  padding-top: 2px;
   font-size: 12px;
   color: var(--csf-text-subtle);
   white-space: nowrap;
 }
 
-.compare-dialog__source {
+/* 超出按行截断（省略号），完整内容看 :title 悬浮 */
+.compare-dialog__source,
+.compare-dialog__target {
   font-size: 13px;
-  line-height: 1.6;
-  color: var(--csf-text-secondary);
-  white-space: pre-wrap;
+  line-height: 1.5;
   word-break: break-word;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.compare-dialog__source {
+  color: var(--csf-text-secondary);
 }
 
 .compare-dialog__target {
-  font-size: 13px;
-  line-height: 1.6;
   color: var(--csf-text);
-  white-space: pre-wrap;
-  word-break: break-word;
 }
 
 /* 手机：底部浮层形态，满宽贴底；三列并排会把每列压到几个字，改成时间 / 原文 / 译文各占一行 */
@@ -284,7 +294,9 @@ watch(
 
   .compare-dialog__row {
     flex-wrap: wrap;
-    padding: var(--csf-space-3) var(--csf-space-4);
+    align-items: flex-start;
+    height: 72px;
+    padding: var(--csf-space-1) var(--csf-space-4);
   }
 
   .compare-dialog__time {
@@ -293,15 +305,13 @@ watch(
     padding-right: 0;
   }
 
+  /* 三层堆叠各截 1 行，塞进固定 72px */
   .compare-dialog__source,
   .compare-dialog__target {
     flex: 0 0 100%;
     max-width: 100%;
     margin-left: 0;
-  }
-
-  .compare-dialog__target {
-    margin-top: var(--csf-space-1);
+    -webkit-line-clamp: 1;
   }
 }
 </style>

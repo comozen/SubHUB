@@ -78,16 +78,15 @@
                     @click.stop="fixTimeline(item)"
                   />
                   <q-btn
-                    icon="open_in_new"
+                    icon="download"
+                    color="primary"
                     flat
                     dense
                     round
                     class="csf-icon-btn"
-                    title="打开原文件"
-                    :href="getUrl(item.url)"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    @click.stop
+                    title="下载文件"
+                    :loading="downloadingKey === item.key"
+                    @click.stop="downloadFile(item)"
                   />
                   <q-btn
                     icon="delete_outline"
@@ -152,6 +151,7 @@ import { computed, ref, watch } from 'vue';
 import { useQuasar } from 'quasar';
 import LibraryApi from 'src/api/LibraryApi';
 import { SystemMessage } from 'src/utils/message';
+import { saveAs } from 'src/utils/file-download';
 import { doFixSubtitleTimeline, getTimelineFixStatus, getUrl } from 'pages/library/use-library';
 import { groupSubtitles, embeddedSubMainName, embeddedSubTitle, embeddedSubSubtitle } from 'src/utils/subtitle';
 
@@ -255,6 +255,25 @@ const fixTimeline = (item) => {
   }).onOk(() => {
     doFixSubtitleTimeline({ videoPath: props.videoPath, subPath: item.fpath });
   });
+};
+
+// 直接链下载会被浏览器的 MIME 推断改名（.srt/.ass 在服务端被识别成 text/plain，落盘成 .txt），
+// 改成拉取成 Blob 用文件名强制保存
+const downloadingKey = ref('');
+
+const downloadFile = async (item) => {
+  downloadingKey.value = item.key;
+  try {
+    const res = await fetch(getUrl(item.url));
+    if (res.ok === false) {
+      throw new Error(`HTTP ${res.status}`);
+    }
+    saveAs(item.name, await res.blob());
+  } catch (e) {
+    SystemMessage.error(`下载失败：${e.message}`);
+  } finally {
+    downloadingKey.value = '';
+  }
 };
 
 const translatingKey = ref('');

@@ -132,10 +132,12 @@ import MenuItem from 'layouts/MenuItem';
 import BtnLibraryRefresh from 'pages/library/BtnLibraryRefresh';
 import BtnMediaServerSubtitleRefresh from 'pages/library/BtnMediaServerSubtitleRefresh';
 import { pageSearchState } from 'src/store/pageSearchState';
+import { settingsState } from 'src/store/settingsState';
 import { userState } from 'src/store/userState';
 import { LocalStorage } from 'quasar';
 import AccessApi from 'src/api/AccessApi';
 import LibraryApi from 'src/api/LibraryApi';
+import SettingApi from 'src/api/SettingApi';
 import { SystemMessage } from 'src/utils/message';
 
 const router = useRouter();
@@ -181,7 +183,22 @@ const toggleWatch = async () => {
   SystemMessage.success(watchEnabled.value ? '目录监控已开启' : '目录监控已关闭');
 };
 
-onMounted(refreshWatchStatus);
+// 抽屉里的「推送字幕」按媒体服务器启用状态显隐；该状态原先只有进配置页才加载，
+// 布局层预载一次，保证任意页面下按钮显隐一致
+const preloadSettings = async () => {
+  if (settingsState.settings !== null) {
+    return;
+  }
+  const [res] = await SettingApi.get();
+  if (res) {
+    settingsState.settings = res;
+  }
+};
+
+onMounted(() => {
+  refreshWatchStatus();
+  preloadSettings();
+});
 
 const accountDialogVisible = ref(false);
 const accountDialogMode = ref('username');
