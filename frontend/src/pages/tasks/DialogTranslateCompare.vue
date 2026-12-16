@@ -33,21 +33,14 @@
         <div v-else-if="error" class="csf-overlay__empty text-negative">{{ error }}</div>
         <div v-else-if="cues.length === 0" class="csf-overlay__empty">没有可对照的字幕</div>
 
-        <q-virtual-scroll
-          v-else
-          :items="cues"
-          :virtual-scroll-item-size="72"
-          :virtual-scroll-slice-ratio-before="4"
-          :virtual-scroll-slice-ratio-after="4"
-          class="compare-dialog__list"
-        >
+        <q-virtual-scroll v-else :items="cues" separator class="compare-dialog__list">
           <template #default="{ item }">
             <q-item dense class="compare-dialog__row">
               <q-item-section side class="compare-dialog__time">{{ item.start }}</q-item-section>
 
-              <q-item-section class="compare-dialog__source" :title="item.source">{{ item.source }}</q-item-section>
+              <q-item-section class="compare-dialog__source">{{ item.source }}</q-item-section>
 
-              <q-item-section class="compare-dialog__target" :title="item.target">{{ item.target }}</q-item-section>
+              <q-item-section class="compare-dialog__target">{{ item.target }}</q-item-section>
             </q-item>
           </template>
         </q-virtual-scroll>
@@ -229,18 +222,14 @@ watch(
   color: var(--csf-text-secondary);
 }
 
+/* 与字幕文本预览一致：q-virtual-scroll 虚拟滚动，body 固定高度、列表 height:100% */
 .compare-dialog__list {
   height: 100%;
 }
 
-/* 固定行高：与 q-virtual-scroll item-size(72) 一致，消除变高行测量抖动 */
 .compare-dialog__row {
-  height: 72px;
-  box-sizing: border-box;
-  align-items: center;
-  padding: 0 var(--csf-space-5);
-  border-bottom: 1px solid var(--csf-border-subtle, rgba(0, 0, 0, 0.08));
-  overflow: hidden;
+  align-items: flex-start;
+  padding: var(--csf-space-2) var(--csf-space-5);
 }
 
 .compare-dialog__time {
@@ -248,26 +237,23 @@ watch(
   font-size: 12px;
   color: var(--csf-text-subtle);
   white-space: nowrap;
-}
-
-/* 超出按行截断（省略号），完整内容看 :title 悬浮 */
-.compare-dialog__source,
-.compare-dialog__target {
-  font-size: 13px;
-  line-height: 1.5;
-  word-break: break-word;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
+  padding-top: 2px;
 }
 
 .compare-dialog__source {
+  font-size: 13px;
+  line-height: 1.6;
   color: var(--csf-text-secondary);
+  white-space: pre-wrap;
+  word-break: break-word;
 }
 
 .compare-dialog__target {
+  font-size: 13px;
+  line-height: 1.6;
   color: var(--csf-text);
+  white-space: pre-wrap;
+  word-break: break-word;
 }
 
 /* 手机：底部浮层形态，满宽贴底；三列并排会把每列压到几个字，改成时间 / 原文 / 译文各占一行 */
@@ -294,9 +280,7 @@ watch(
 
   .compare-dialog__row {
     flex-wrap: wrap;
-    align-items: flex-start;
-    height: 72px;
-    padding: var(--csf-space-1) var(--csf-space-4);
+    padding: var(--csf-space-3) var(--csf-space-4);
   }
 
   .compare-dialog__time {
@@ -305,13 +289,15 @@ watch(
     padding-right: 0;
   }
 
-  /* 三层堆叠各截 1 行，塞进固定 72px */
   .compare-dialog__source,
   .compare-dialog__target {
     flex: 0 0 100%;
     max-width: 100%;
     margin-left: 0;
-    -webkit-line-clamp: 1;
+  }
+
+  .compare-dialog__target {
+    margin-top: var(--csf-space-1);
   }
 }
 </style>
