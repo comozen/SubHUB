@@ -19,6 +19,21 @@
         </div>
 
         <div class="app-toolbar__right">
+          <q-input
+            v-if="searchTarget"
+            v-model="pageSearchState[searchTarget.key]"
+            outlined
+            dense
+            clearable
+            :placeholder="searchTarget.placeholder"
+            :aria-label="searchTarget.placeholder"
+            class="app-toolbar__search"
+          >
+            <template #prepend>
+              <q-icon name="search" />
+            </template>
+          </q-input>
+
           <q-btn-dropdown
             flat
             no-caps
@@ -30,8 +45,23 @@
               <span class="app-toolbar__username">{{ userState.username }}</span>
             </template>
 
-            <q-list dense style="min-width: 120px">
-              <q-item clickable v-close-popup @click="logout">
+            <q-list dense class="app-toolbar__account-list">
+              <q-item clickable v-close-popup class="app-toolbar__account-item" @click="openAccountDialog('username')">
+                <q-icon name="person" class="app-toolbar__account-item-icon" />
+                <q-item-section>修改用户名</q-item-section>
+              </q-item>
+              <q-item clickable v-close-popup class="app-toolbar__account-item" @click="openAccountDialog('password')">
+                <q-icon name="lock" class="app-toolbar__account-item-icon" />
+                <q-item-section>修改密码</q-item-section>
+              </q-item>
+              <q-separator class="app-toolbar__account-sep" />
+              <q-item
+                clickable
+                v-close-popup
+                class="app-toolbar__account-item app-toolbar__account-item--danger"
+                @click="logout"
+              >
+                <q-icon name="logout" class="app-toolbar__account-item-icon" />
                 <q-item-section>退出登录</q-item-section>
               </q-item>
             </q-list>
@@ -66,6 +96,11 @@
 
           <div class="app-watch__hint">媒体目录有增删时，自动同步媒体库。</div>
 
+          <div v-if="!watchEnabled" class="app-watch__actions">
+            <btn-library-refresh flat />
+            <btn-media-server-subtitle-refresh flat />
+          </div>
+
           <q-btn
             :label="watchEnabled ? '关闭监控' : '开启监控'"
             :color="watchEnabled ? 'negative' : 'primary'"
@@ -83,14 +118,20 @@
     <q-page-container class="app-page-container">
       <router-view />
     </q-page-container>
+
+    <dialog-account-settings v-model="accountDialogVisible" :mode="accountDialogMode" />
   </q-layout>
 </template>
 
 <script setup>
 import routes from 'src/router/routes';
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
+import DialogAccountSettings from 'layouts/DialogAccountSettings';
 import MenuItem from 'layouts/MenuItem';
+import BtnLibraryRefresh from 'pages/library/BtnLibraryRefresh';
+import BtnMediaServerSubtitleRefresh from 'pages/library/BtnMediaServerSubtitleRefresh';
+import { pageSearchState } from 'src/store/pageSearchState';
 import { userState } from 'src/store/userState';
 import { LocalStorage } from 'quasar';
 import AccessApi from 'src/api/AccessApi';
@@ -101,6 +142,14 @@ const router = useRouter();
 
 const leftDrawerOpen = ref(false);
 const menus = routes.find((e) => e.path === '/').children;
+
+// 顶栏搜索框只在这几个页面出现，输入值按页面分开保存
+const searchTargets = {
+  'library.movie.list': { key: 'movies', placeholder: '搜索电影' },
+  'library.tv.list': { key: 'tvs', placeholder: '搜索剧集' },
+  tasks: { key: 'tasks', placeholder: '搜索视频名' },
+};
+const searchTarget = computed(() => searchTargets[router.currentRoute.value.name] ?? null);
 
 const watchEnabled = ref(false);
 const watchSubmitting = ref(false);
@@ -133,6 +182,14 @@ const toggleWatch = async () => {
 };
 
 onMounted(refreshWatchStatus);
+
+const accountDialogVisible = ref(false);
+const accountDialogMode = ref('username');
+
+const openAccountDialog = (mode) => {
+  accountDialogMode.value = mode;
+  accountDialogVisible.value = true;
+};
 
 const logout = () => {
   userState.username = '';
@@ -211,7 +268,7 @@ const logout = () => {
 }
 
 .app-toolbar__account {
-  min-height: 42px;
+  min-height: 40px;
   padding: 0 var(--csf-space-1) 0 var(--csf-space-2);
   border-radius: var(--csf-radius-sm);
   background: var(--csf-bg);
@@ -224,6 +281,10 @@ const logout = () => {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-weight: 600;
+}
+
+.app-toolbar__search {
+  width: min(100%, 260px);
 }
 
 .app-drawer {
@@ -336,6 +397,45 @@ const logout = () => {
   color: var(--csf-text-muted);
 }
 
+/* 监控关闭时把两个手动操作平铺在卡片内，作为次要动作；尺寸对齐 36px 基准按钮 */
+.app-watch__actions {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--csf-space-2);
+  margin-top: var(--csf-space-2);
+}
+
+/* 抽屉内容宽度有限，两个按钮等分一行：收窄内边距与字号，图标同步缩小；
+   视觉沿用 csf-chip 的软色底 + 主色字，hover 加深 */
+.app-watch__actions :deep(.q-btn) {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 36px;
+  padding: 0 var(--csf-space-1);
+  border-radius: var(--csf-radius-sm);
+  font-size: 13px;
+  background: var(--csf-primary-soft);
+  transition: background-color 0.2s ease;
+}
+
+.app-watch__actions :deep(.q-btn:hover) {
+  background: var(--csf-primary-soft-strong);
+}
+
+.app-watch__actions :deep(.q-icon) {
+  font-size: 16px;
+}
+
+/* 收窄图标与文字间距（Quasar 默认 on-left 为 6px） */
+.app-watch__actions :deep(.q-btn .q-icon.on-left) {
+  margin-right: 2px;
+}
+
+.app-watch__actions + .app-watch__btn {
+  margin-top: var(--csf-space-2);
+}
+
 /* 与媒体库卡片上的「上传字幕」按钮（csf-btn-soft）同尺寸 */
 .app-watch__btn {
   width: 100%;
@@ -351,7 +451,8 @@ const logout = () => {
 
 @media (max-width: 1023px) {
   .app-toolbar {
-    margin: var(--csf-space-3) var(--csf-space-3) 0;
+    /* 横向外边距与 .page-shell 的内边距一致，顶栏卡片和内容左右对齐 */
+    margin: var(--csf-space-4) var(--csf-space-4) 0;
     min-height: 64px;
   }
 
@@ -367,6 +468,8 @@ const logout = () => {
 @media (max-width: 599px) {
   .app-toolbar {
     padding: var(--csf-space-2);
+    /* 左右分组之间留同款间距：菜单——搜索——账号三段的空隙一致 */
+    column-gap: var(--csf-space-2);
   }
 
   .app-toolbar__left {
@@ -396,5 +499,98 @@ const logout = () => {
   .app-toolbar__username {
     display: none;
   }
+
+  /* 窄屏让搜索框吃掉剩余宽度；带搜索框的页面把标题让出来 */
+  .app-toolbar__search {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+  }
+
+  .app-toolbar:has(.app-toolbar__search) .app-toolbar__title-group {
+    display: none;
+  }
+
+  .app-toolbar:has(.app-toolbar__search) .app-toolbar__left {
+    flex: 0 0 auto;
+  }
+
+  .app-toolbar:has(.app-toolbar__search) .app-toolbar__right {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+}
+</style>
+
+<style lang="scss">
+/* 账号下拉菜单内容被 teleport 到 body，scoped 样式够不到，用 content-class 限定 */
+.app-toolbar__account-menu {
+  min-width: 176px;
+  padding: var(--csf-space-1);
+  border-radius: var(--csf-radius-md);
+  background: var(--csf-surface-strong);
+  box-shadow: var(--csf-shadow-md);
+}
+
+.app-toolbar__account-menu .app-toolbar__account-list {
+  padding: 0;
+}
+
+.app-toolbar__account-menu .q-item {
+  min-height: 38px;
+  padding: 0 var(--csf-space-3);
+  /* 图标是 q-item 的直接子元素，默认 stretch 会贴顶；
+     文字在 section 里自带 justify-center，两者会错开约 11px */
+  align-items: center;
+  border-radius: var(--csf-radius-sm);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--csf-text-secondary);
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+
+/* 关掉 Quasar 默认的黑白叠加悬浮块（截图里那块灰底），改画软主色 */
+.app-toolbar__account-menu .q-item .q-focus-helper {
+  display: none;
+}
+
+.app-toolbar__account-menu .q-item:hover,
+.app-toolbar__account-menu .q-item:focus-visible {
+  background: var(--csf-primary-soft);
+  color: var(--csf-primary);
+  outline: none;
+}
+
+.app-toolbar__account-menu .app-toolbar__account-item-icon {
+  margin-right: var(--csf-space-2);
+  font-size: 16px;
+  color: var(--csf-text-subtle);
+  transition: color 0.18s ease;
+}
+
+.app-toolbar__account-menu .q-item:hover .app-toolbar__account-item-icon,
+.app-toolbar__account-menu .q-item:focus-visible .app-toolbar__account-item-icon {
+  color: var(--csf-primary);
+}
+
+.app-toolbar__account-menu .app-toolbar__account-item--danger,
+.app-toolbar__account-menu .app-toolbar__account-item--danger .app-toolbar__account-item-icon {
+  color: var(--csf-negative);
+}
+
+.app-toolbar__account-menu .app-toolbar__account-item--danger:hover,
+.app-toolbar__account-menu .app-toolbar__account-item--danger:focus-visible {
+  background: var(--csf-negative-soft);
+  color: var(--csf-negative);
+}
+
+/* 悬浮主色图标规则特异性更高，danger 项要显式压回红色 */
+.app-toolbar__account-menu .app-toolbar__account-item--danger:hover .app-toolbar__account-item-icon,
+.app-toolbar__account-menu .app-toolbar__account-item--danger:focus-visible .app-toolbar__account-item-icon {
+  color: var(--csf-negative);
+}
+
+.app-toolbar__account-menu .app-toolbar__account-sep {
+  margin: var(--csf-space-1) 0;
 }
 </style>

@@ -54,3 +54,23 @@ func TestSignedURLContainsParams(t *testing.T) {
 		t.Fatalf("SignedURL() did not append params: %s", signed)
 	}
 }
+
+func TestSignedURLStableWithinHour(t *testing.T) {
+	secretOnce.Do(func() {
+		secretKey = []byte("test-secret")
+	})
+
+	sharePath := "/movie_dir_0/电影 A 测试/海报.jpg"
+	now := time.Date(2026, 12, 16, 10, 5, 0, 0, time.UTC)
+
+	first := signedURLAt(sharePath, now)
+	sameHour := signedURLAt(sharePath, now.Add(40*time.Minute))
+	if first != sameHour {
+		t.Fatalf("URL should stay stable within one hour:\n%s\n%s", first, sameHour)
+	}
+
+	nextHour := signedURLAt(sharePath, now.Add(2*time.Hour))
+	if nextHour == first {
+		t.Fatal("URL should change once the hour bucket moves")
+	}
+}

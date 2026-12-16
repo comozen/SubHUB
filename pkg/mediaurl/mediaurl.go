@@ -17,7 +17,7 @@ import (
 	"github.com/sirupsen/logrus"
 )
 
-// URLValidFor 签名 URL 的有效期。列表接口每次都会重新签名，这里只是兜底上限
+// URLValidFor 签名 URL 的有效期上限；生成时按整点分桶，实际有效期在 23–24 小时之间
 const URLValidFor = 24 * time.Hour
 
 const secretFileName = "media_url_secret"
@@ -27,9 +27,14 @@ var (
 	secretKey  []byte
 )
 
-// SignedURL 给分享路径追加 exp/sig 查询参数，签名绑定路径和过期时间
+// SignedURL 给分享路径追加 exp/sig 查询参数，签名绑定路径和过期时间。
+// exp 按小时取整：同一路径在一小时内生成同一个 URL，轮询列表不会让前端反复重新下载图片
 func SignedURL(sharePath string) string {
-	exp := time.Now().Add(URLValidFor).Unix()
+	return signedURLAt(sharePath, time.Now())
+}
+
+func signedURLAt(sharePath string, now time.Time) string {
+	exp := now.Add(URLValidFor).Truncate(time.Hour).Unix()
 	return fmt.Sprintf("%s?exp=%d&sig=%s", sharePath, exp, sign(secret(), normalize(sharePath), exp))
 }
 

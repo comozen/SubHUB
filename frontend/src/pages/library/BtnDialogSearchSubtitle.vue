@@ -12,7 +12,7 @@
     title="搜索"
   />
 
-  <q-dialog v-model="visible">
+  <q-dialog v-model="visible" transition-show="slide-up" transition-hide="slide-down">
     <q-card class="sub-search">
       <q-card-section class="sub-search__header">
         <div class="sub-search__heading">

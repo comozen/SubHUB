@@ -86,11 +86,7 @@ func (cb *ControllerBase) ToggleLibraryWatch(c *gin.Context) {
 		cb.libraryWatchMu.Unlock()
 	}
 
-	settings.Get().CommonSettings.EnableLibraryWatch = req.Enabled
-	if err := settings.Get().Save(); err != nil {
-		cb.log.Errorln("ToggleLibraryWatch save settings", err)
-	}
-
+	// 这里只切换当前运行状态，不写设置：「随系统启动」由设置页的开关单独决定
 	c.JSON(http.StatusOK, backend.ReplyLibraryWatchStatus{Enabled: req.Enabled, Available: true})
 }
 

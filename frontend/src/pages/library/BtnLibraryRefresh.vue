@@ -1,5 +1,5 @@
 <template>
-  <q-btn label="更新媒体库" color="primary" icon="refresh" @click="confirm" :loading="refreshCacheLoading">
+  <q-btn label="更新媒体库" color="primary" icon="refresh" :flat="flat" @click="confirm" :loading="refreshCacheLoading">
     <template v-slot:loading>
       <q-spinner class="on-left" />
       更新中...
@@ -10,6 +10,8 @@
 <script setup>
 import { refreshCacheLoading, refreshLibrary } from 'pages/library/use-library';
 import { useQuasar } from 'quasar';
+
+defineProps({ flat: Boolean });
 
 const $q = useQuasar();
 

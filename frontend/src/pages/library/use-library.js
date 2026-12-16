@@ -131,6 +131,9 @@ export const getTimelineFixStatus = ({ videoPath, subPath }) => {
   if (task.status === 'pending' || task.status === 'running') {
     return 'pending';
   }
+  if (task.status === 'cancelled') {
+    return '';
+  }
   return task.status === 'done' ? 'done' : 'failed';
 };
 
@@ -151,6 +154,9 @@ const waitForTimelineFixResult = async ({ taskId, deadline }) => {
   }
   if (task.status === 'done') {
     return { status: 'done', message: task.result_message ?? '' };
+  }
+  if (task.status === 'cancelled') {
+    return { status: 'cancelled', message: '' };
   }
   return { status: 'failed', message: task.error_message || '任务已终止' };
 };
@@ -214,6 +220,13 @@ export const doFixSubtitleTimeline = async ({ videoPath, subPath }) => {
 
   if (status === 'failed') {
     SystemMessage.error(`时间轴校准失败：${message}`);
+    return;
+  }
+
+  if (status === 'cancelled') {
+    SystemMessage.warn('时间轴校准已终止', {
+      timeout: 3000,
+    });
     return;
   }
 

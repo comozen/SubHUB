@@ -246,7 +246,15 @@ const fixState = (item) => {
 };
 
 const fixTimeline = (item) => {
-  doFixSubtitleTimeline({ videoPath: props.videoPath, subPath: item.fpath });
+  $q.dialog({
+    title: '校准时间轴',
+    message: `确定校准「${item.name}」的时间轴吗？会以视频音轨为基准重新对齐，并覆盖这条字幕。`,
+    ok: { flat: true, class: 'csf-btn-soft' },
+    cancel: { flat: true, class: 'csf-btn-ghost' },
+    persistent: true,
+  }).onOk(() => {
+    doFixSubtitleTimeline({ videoPath: props.videoPath, subPath: item.fpath });
+  });
 };
 
 const translatingKey = ref('');

@@ -21,10 +21,9 @@
     accept=".srt,.ass,.ssa,.sbv,.webvtt"
   />
 
-  <q-dialog v-model="show" @before-show="handleBeforeShow">
+  <q-dialog v-model="show" transition-show="slide-up" transition-hide="slide-down" @before-show="handleBeforeShow">
     <q-card
-      class="relative-position"
-      style="min-width: 900px; display: flex; flex-direction: column; max-height: calc(100vh - 48px)"
+      class="upload-dialog relative-position"
       @dragover="handleDragenter"
       @drop="handleDrop"
       @dragleave="handleDragleave"
@@ -42,7 +41,7 @@
 
       <q-separator />
 
-      <q-card-section style="flex: 1 1 auto; min-height: 0; overflow: auto">
+      <q-card-section class="upload-dialog__body">
         <div
           v-if="uploadFiles.length === 0"
           class="upload-area column justify-center items-center q-gutter-sm"
@@ -56,14 +55,14 @@
           <q-list separator>
             <q-item v-for="item in uploadFiles" :key="item.name">
               <q-item-section>{{ item.name }}</q-item-section>
-              <q-item-section side>
+              <q-item-section side class="upload-dialog__select-cell">
                 <q-select
                   :disable="submitting"
                   v-model="mapForm[item.name]"
                   :options="items"
                   dense
                   standout
-                  style="width: 200px"
+                  class="upload-dialog__select"
                   label="选择对应的集数"
                 >
                   <template v-slot:selected>
@@ -117,10 +116,8 @@
     </q-card>
   </q-dialog>
 
-  <q-dialog v-model="resultShow">
-    <q-card
-      style="width: 480px; max-width: 92vw; display: flex; flex-direction: column; max-height: calc(100vh - 48px)"
-    >
+  <q-dialog v-model="resultShow" transition-show="slide-up" transition-hide="slide-down">
+    <q-card class="upload-result">
       <q-card-section class="csf-overlay__header">
         <div class="csf-overlay__heading">
           <div class="csf-overlay__title">上传结果</div>
@@ -131,7 +128,7 @@
 
       <q-separator />
 
-      <q-card-section style="flex: 1 1 auto; min-height: 0; overflow: auto">
+      <q-card-section class="upload-result__body">
         <q-list separator>
           <q-item v-for="item in result.success" :key="'ok-' + item.name">
             <q-item-section avatar>
@@ -313,6 +310,80 @@ const handleBeforeShow = () => {
 </script>
 
 <style lang="scss">
+/* 浮层外壳：原先写在内联样式里，移动端要覆盖成底部浮层，统一挪到类上。
+   选择器带 .q-dialog__inner 才压得过 Quasar 的 max-width: 560px */
+.q-dialog__inner .upload-dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(900px, 92vw);
+  max-width: min(900px, 92vw);
+  max-height: calc(100vh - 48px);
+}
+
+.upload-dialog__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+
+.upload-dialog__select {
+  width: 200px;
+}
+
+.q-dialog__inner .upload-result {
+  display: flex;
+  flex-direction: column;
+  width: min(480px, 92vw);
+  max-width: min(480px, 92vw);
+  max-height: calc(100vh - 48px);
+}
+
+.upload-result__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+
+/* 手机 / 触屏平板：与其它浮层一致的底部浮层形态 */
+@media (max-width: 599px), (pointer: coarse) and (max-width: 899px) {
+  .q-dialog__inner > .upload-dialog,
+  .q-dialog__inner > .upload-result {
+    position: fixed;
+    inset: auto 0 0;
+    width: 100vw;
+    max-width: 100vw;
+    max-height: calc(100vh - 56px);
+    max-height: calc(100dvh - 56px);
+    border-bottom: 0;
+    border-radius: var(--csf-radius-lg) var(--csf-radius-lg) 0 0;
+    overflow: hidden;
+  }
+
+  /* 每行改为两行：文件名整行，第二行选集数 + 删除 */
+  .upload-dialog .q-item {
+    flex-wrap: wrap;
+    padding: var(--csf-space-2) var(--csf-space-4);
+  }
+
+  .upload-dialog .q-item > .q-item__section--main {
+    flex: 1 1 100%;
+  }
+
+  .upload-dialog__select-cell {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .upload-dialog__select {
+    width: 100%;
+  }
+
+  .upload-dialog .csf-dialog-actions,
+  .upload-result .csf-dialog-actions {
+    padding-bottom: calc(var(--csf-space-3) + env(safe-area-inset-bottom));
+  }
+}
+
 .drag-mask {
   position: absolute;
   width: 100%;

@@ -83,6 +83,15 @@
         </div>
       </div>
     </div>
+    <div class="csf-field-row csf-field-row--toggle">
+      <div class="csf-field-row__label">
+        <div class="csf-field-row__title">目录监控随系统启动</div>
+        <div class="csf-field-row__hint">启动时自动同步媒体目录增删，下次启动生效；SMB/NFS 挂载不生效。</div>
+      </div>
+      <div class="csf-field-row__control csf-field-row__control--inline">
+        <q-toggle v-model="form.enable_library_watch" />
+      </div>
+    </div>
     <div class="csf-field-row">
       <div class="csf-field-row__label">
         <div class="csf-field-row__title">自定义视频扩展名</div>

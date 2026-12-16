@@ -10,7 +10,7 @@
     </div>
 
     <template v-if="form.enable">
-      <div class="csf-field-row csf-field-row--with-action">
+      <div class="csf-field-row csf-field-row--action">
         <div class="csf-field-row__label">
           <div class="csf-field-row__title">服务商</div>
           <div class="csf-field-row__hint">选择预设会自动填入接口地址。检测按钮验证地址与 API key 是否可用。</div>
@@ -149,14 +149,3 @@ const onProviderChange = (provider) => {
   form.value.base_url = AI_PROVIDER_BASE_URL_MAP[provider] ?? '';
 };
 </script>
-
-<style scoped lang="scss">
-/* 检测按钮单独占一列，服务商下拉和下面的输入框保持同宽 */
-.csf-field-row--with-action {
-  grid-template-columns: var(--csf-field-label-width) minmax(0, 1fr) auto;
-}
-
-.csf-field-row__action {
-  align-self: center;
-}
-</style>

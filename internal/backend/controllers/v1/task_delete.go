@@ -26,12 +26,13 @@ func (cb *ControllerBase) DeleteTask(c *gin.Context) {
 		return
 	}
 
-	// 记录还在翻译时先终止，否则后台任务会继续消耗 token
+	// 记录还在执行时先终止，否则后台任务会继续消耗 token 或改动字幕文件
 	if cancel, bok := translateTasks.Load(uint(recordID)); bok {
 		cancel.(context.CancelFunc)()
 		translateTasks.Delete(uint(recordID))
 		cb.log.Infoln("DeleteTask cancel running task", recordID)
 	}
+	cb.downloader.ManualUploadSub2Local.Cancel(uint(recordID))
 
 	// 硬删除：记录和缓存的源字幕一起清掉，不再保留软删除标记
 	err = dao.GetDb().Unscoped().Delete(&models.TaskRecord{}, recordID).Error

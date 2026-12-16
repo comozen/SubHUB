@@ -1,6 +1,7 @@
 package save_sub_helper
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -86,10 +87,10 @@ func (s *SaveSubHelper) WriteSubFile2VideoPath(videoFileFullPath string, finalSu
 	return desSubFullPath, nil
 }
 
-func (s *SaveSubHelper) FixSubFileTimeline(videoFileFullPath, subFileFullPath string) (string, error) {
+func (s *SaveSubHelper) FixSubFileTimeline(ctx context.Context, videoFileFullPath, subFileFullPath string) (string, error) {
 	if s.subTimelineFixerHelperEx == nil {
 		return "", fmt.Errorf("timeline fixer helper is nil: %s", subFileFullPath)
 	}
 
-	return s.subTimelineFixerHelperEx.Process(videoFileFullPath, subFileFullPath)
+	return s.subTimelineFixerHelperEx.ProcessWithContext(ctx, videoFileFullPath, subFileFullPath)
 }

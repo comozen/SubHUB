@@ -1,6 +1,7 @@
 package manual_upload_sub_2_local
 
 import (
+	"context"
 	"path/filepath"
 	"sync"
 
@@ -39,6 +40,7 @@ type ManualUploadSub2Local struct {
 	subParserHub     *sub_parser_hub.SubParserHub
 	workingJob       *Job                    // 正在操作的任务的路径
 	onSubFilesChange func(videoFPath string) // 字幕文件落盘后回调，用于更新字幕信息缓存
+	taskCancels      sync.Map                // TaskID -> context.CancelFunc，执行中的校时任务用于中止
 }
 
 func NewManualUploadSub2Local(log *logrus.Logger, saveSubHelper *save_sub_helper.SaveSubHelper, mediaServer *mediaServerHelper.MediaServerHelper,
@@ -265,12 +267,19 @@ func (m *ManualUploadSub2Local) refreshMediaServerOneVideoSubList(videoFPath str
 // runTimelineFix 在全局串行队列里执行时间轴校准；排队期间被终止或删除的任务直接跳过
 func (m *ManualUploadSub2Local) runTimelineFix(job *Job) {
 
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	if job.TaskID > 0 {
+		m.taskCancels.Store(job.TaskID, cancel)
+		defer m.taskCancels.Delete(job.TaskID)
+	}
+
 	if m.markTaskRunning(job) == false {
 		m.log.Infoln("timeline fix skipped, task cancelled or deleted:", job.TaskID)
 		return
 	}
 
-	msg, fixErr := m.saveSubHelper.FixSubFileTimeline(job.VideoFPath, job.SubFPath)
+	msg, fixErr := m.saveSubHelper.FixSubFileTimeline(ctx, job.VideoFPath, job.SubFPath)
 	var runErr error
 	if fixErr != nil {
 		runErr = errors.New("FixSubFileTimeline," + job.VideoFPath + "," + job.SubFPath + "," + fixErr.Error())
@@ -282,6 +291,14 @@ func (m *ManualUploadSub2Local) runTimelineFix(job *Job) {
 		return
 	}
 	go m.refreshMediaServerOneVideoSubList(job.VideoFPath)
+}
+
+// Cancel 中止一条时间轴校准任务：执行中的终止 ffsubsync 进程，
+// 排队中的不在这里处理，启动时发现状态已不是 pending 会直接跳过
+func (m *ManualUploadSub2Local) Cancel(taskID uint) {
+	if cancel, ok := m.taskCancels.Load(taskID); ok {
+		cancel.(context.CancelFunc)()
+	}
 }
 
 // markTaskRunning 任务开始执行时把状态从排队改成执行中；返回 false 表示记录已终止或删除

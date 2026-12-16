@@ -30,6 +30,9 @@ func (cb *ControllerBase) CancelTask(c *gin.Context) {
 		cancel.(context.CancelFunc)()
 	}
 
+	// 校时任务在执行 ffsubsync，交给任务队列终止进程
+	cb.downloader.ManualUploadSub2Local.Cancel(uint(recordID))
+
 	// 先落状态，避免后台任务还没响应时前端仍显示进行中；排队中的任务同样可以终止
 	err = dao.GetDb().Model(&models.TaskRecord{}).
 		Where("id = ? AND status IN ?", recordID, []string{models.TaskStatusPending, models.TaskStatusRunning}).

@@ -1,5 +1,5 @@
 <template>
-  <q-btn label="推送字幕" v-if="show" color="primary" icon="send" @click="confirm">
+  <q-btn label="推送字幕" v-if="show" color="primary" icon="send" :flat="flat" @click="confirm">
     <template v-slot:loading>
       <q-spinner class="on-left" />
       推送中...
@@ -13,6 +13,8 @@ import LibraryApi from 'src/api/LibraryApi';
 import { SystemMessage } from 'src/utils/message';
 import { computed } from 'vue';
 import { settingsState } from 'src/store/settingsState';
+
+defineProps({ flat: Boolean });
 
 const $q = useQuasar();
 

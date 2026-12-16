@@ -1,24 +1,5 @@
 <template>
   <q-page class="page-shell task-list">
-    <div class="page-toolbar">
-      <div class="page-toolbar__group">
-        <q-btn label="刷新" color="primary" icon="refresh" :loading="loading" @click="load">
-          <template #loading>
-            <q-spinner class="on-left" />
-            刷新中...
-          </template>
-        </q-btn>
-      </div>
-
-      <div class="page-toolbar__spacer"></div>
-
-      <q-input v-model="keyword" outlined dense label="搜索视频名" class="task-list__search">
-        <template #append>
-          <q-icon name="search" />
-        </template>
-      </q-input>
-    </div>
-
     <div v-if="loading === false && tasks.length === 0" class="task-list__empty">
       还没有任务。翻译内封字幕、校准外挂字幕时间轴后都会出现在这里。
     </div>
@@ -103,7 +84,7 @@
             </div>
 
             <q-btn
-              v-if="isTranslate(task) && isRunning(task)"
+              v-if="isRunning(task)"
               icon="stop_circle"
               flat
               dense
@@ -134,6 +115,21 @@
       <q-btn class="csf-btn-ghost" flat label="加载更早的任务" :loading="loadingMore" @click="loadMore" />
     </div>
 
+    <q-btn
+      class="task-list__refresh"
+      icon="refresh"
+      color="primary"
+      round
+      :loading="loading"
+      title="刷新"
+      aria-label="刷新任务列表"
+      @click="load"
+    >
+      <template #loading>
+        <q-spinner />
+      </template>
+    </q-btn>
+
     <dialog-translate-compare v-model="showCompare" :record-id="compareId" />
   </q-page>
 </template>
@@ -145,6 +141,7 @@ import LibraryApi from 'src/api/LibraryApi';
 import { SystemMessage } from 'src/utils/message';
 import { langName } from 'src/utils/language';
 import { getUrl } from 'pages/library/use-library';
+import { pageSearchState } from 'src/store/pageSearchState';
 import DialogTranslateCompare from 'pages/tasks/DialogTranslateCompare';
 
 const $q = useQuasar();
@@ -157,7 +154,6 @@ const tasks = ref([]);
 const loading = ref(false);
 const loadingMore = ref(false);
 const hasMore = ref(false);
-const keyword = ref('');
 
 const showCompare = ref(false);
 const compareId = ref(0);
@@ -165,10 +161,10 @@ const compareId = ref(0);
 let pollTimer = null;
 
 const filteredTasks = computed(() => {
-  if (keyword.value === '') {
+  if (pageSearchState.tasks === '') {
     return tasks.value;
   }
-  const lower = keyword.value.toLowerCase();
+  const lower = pageSearchState.tasks.toLowerCase();
   return tasks.value.filter((task) => task.video_name.toLowerCase().includes(lower));
 });
 
@@ -272,9 +268,12 @@ async function loadMore() {
 const isRunning = (task) => task.status === 'running' || task.status === 'pending';
 
 const confirmCancel = (task) => {
+  const translate = isTranslate(task);
   $q.dialog({
-    title: '终止任务',
-    message: `确定终止「${task.video_name}」的翻译吗？已完成的批次会丢弃。`,
+    title: translate ? '终止翻译' : '终止校时',
+    message: translate
+      ? `确定终止「${task.video_name}」的翻译吗？已完成的批次会丢弃。`
+      : `确定终止「${task.sub_name || task.video_name}」的时间轴校准吗？字幕文件保持不变。`,
     ok: { flat: true, class: 'csf-btn-soft' },
     cancel: { flat: true, class: 'csf-btn-ghost' },
     persistent: true,
@@ -330,8 +329,24 @@ onBeforeUnmount(stopPolling);
 </script>
 
 <style scoped lang="scss">
-.task-list__search {
-  width: min(100%, 300px);
+/* 刷新改为右下角悬浮圆钮 */
+.task-list {
+  /* 底部留出圆钮的占位，最后一条任务不被遮住 */
+  padding-bottom: calc(var(--csf-page-padding) + 56px);
+}
+
+.task-list__refresh {
+  position: fixed;
+  right: var(--csf-space-5);
+  bottom: var(--csf-space-5);
+  z-index: 5;
+  width: 48px;
+  height: 48px;
+  box-shadow: var(--csf-shadow-sm);
+}
+
+.task-list__refresh :deep(.q-icon) {
+  font-size: 22px;
 }
 
 .task-list__empty {
@@ -341,7 +356,6 @@ onBeforeUnmount(stopPolling);
 }
 
 .task-list__items {
-  margin-top: var(--csf-space-3);
   border-radius: var(--csf-radius-md);
 }
 
@@ -472,11 +486,11 @@ onBeforeUnmount(stopPolling);
   color: var(--csf-success-text);
 }
 
-/* 窄屏：工具栏换行由全局 .page-toolbar 规则处理，这里只放宽搜索框；
-   操作区从右侧 230px 改成整行下移 */
+/* 窄屏：操作区从右侧 230px 改成整行下移 */
 @media (max-width: 599px) {
-  .task-list__search {
-    width: 100%;
+  .task-list__refresh {
+    right: var(--csf-space-4);
+    bottom: calc(var(--csf-space-4) + env(safe-area-inset-bottom));
   }
 
   .task-list__item {

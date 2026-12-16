@@ -71,6 +71,7 @@ func InitRouter(
 	router.POST("/logout", middle.CheckAuth(), cbBase.LogoutHandler)
 
 	router.POST("/change-pwd", middle.CheckAuth(), cbBase.ChangePwdHandler)
+	router.POST("/change-username", middle.CheckAuth(), cbBase.ChangeUsernameHandler)
 
 	router.POST("/check-path", cbBase.CheckPathHandler)
 

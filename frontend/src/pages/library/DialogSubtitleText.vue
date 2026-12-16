@@ -1,5 +1,5 @@
 <template>
-  <q-dialog v-model="model">
+  <q-dialog v-model="model" transition-show="slide-up" transition-hide="slide-down">
     <q-card class="sub-text-preview">
       <q-card-section class="csf-overlay__header">
         <div class="csf-overlay__heading">

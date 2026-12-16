@@ -93,7 +93,13 @@ func (s *SubTimelineFixerHelperEx) Check() bool {
 	return true
 }
 
+// Process 兼容旧调用，不参与取消
 func (s *SubTimelineFixerHelperEx) Process(videoFileFullPath, srcSubFPath string) (string, error) {
+	return s.ProcessWithContext(context.Background(), videoFileFullPath, srcSubFPath)
+}
+
+// ProcessWithContext 执行时间轴校准，ctx 取消会终止 ffsubsync 进程
+func (s *SubTimelineFixerHelperEx) ProcessWithContext(ctx context.Context, videoFileFullPath, srcSubFPath string) (string, error) {
 
 	if s.needDownloadFFMPeg == false {
 		if err := s.ensureReady(); err != nil {
@@ -102,7 +108,7 @@ func (s *SubTimelineFixerHelperEx) Process(videoFileFullPath, srcSubFPath string
 		}
 	}
 
-	return s.processWithFFSubSync(videoFileFullPath, srcSubFPath)
+	return s.processWithFFSubSync(ctx, videoFileFullPath, srcSubFPath)
 }
 func invalidTimelineFixedSubtitleReason(fileInfo *subparser.FileInfo, videoDuration float64) string {
 	if fileInfo == nil {
@@ -131,19 +137,32 @@ func invalidTimelineFixedSubtitleReason(fileInfo *subparser.FileInfo, videoDurat
 	vectorGarbageLines := 0
 	for _, dialogue := range fileInfo.Dialogues {
 		for _, line := range dialogue.Lines {
-			trimmed := strings.TrimSpace(line)
-			if len(trimmed) > 2 {
-				first := strings.ToLower(trimmed[:1])
-				if strings.Contains("mnlbspc", first) && strings.ContainsAny(trimmed[1:], "-0123456789") {
-					vectorGarbageLines++
-					if vectorGarbageLines >= 3 {
-						return "subtitle contains vector drawing garbage"
-					}
+			if isVectorDrawingLine(line) {
+				vectorGarbageLines++
+				if vectorGarbageLines >= 3 {
+					return "subtitle contains vector drawing garbage"
 				}
 			}
 		}
 	}
 	return ""
+}
+
+var (
+	assOverrideTagPattern = regexp.MustCompile(`\{[^}]*\}`)
+	// 绘图行以命令字母紧跟坐标开头，如 "m 0 0 l 100 0"；台词里的字母+数字（"20 minutos"）不满足
+	drawingLinePrefix = regexp.MustCompile(`(?i)^[mnlbspc]\s*-?\d`)
+	// 整行只能由绘图命令、数字、空白、逗号、点、负号组成，混入其它字母就不是绘图
+	drawingLineChars = regexp.MustCompile(`(?i)^[mnlbspc0-9\s,.-]+$`)
+)
+
+// isVectorDrawingLine 判断一整行是否是 ASS 绘图指令，用于发现 ffsubsync 把台词变成矢量图形的损坏
+func isVectorDrawingLine(line string) bool {
+	trimmed := strings.TrimSpace(assOverrideTagPattern.ReplaceAllString(line, ""))
+	if len(trimmed) < 3 {
+		return false
+	}
+	return drawingLinePrefix.MatchString(trimmed) && drawingLineChars.MatchString(trimmed)
 }
 
 func (s *SubTimelineFixerHelperEx) ProcessBySubFileInfo(infoBase *subparser.FileInfo, infoSrc *subparser.FileInfo) (bool, *subparser.FileInfo, sub_timeline_fixer.PipeResult, error) {
@@ -366,7 +385,7 @@ func (s *SubTimelineFixerHelperEx) changeTimeLineAndSave(infoSrc *subparser.File
 	return nil
 }
 
-func (s *SubTimelineFixerHelperEx) processWithFFSubSync(videoFileFullPath, srcSubFPath string) (string, error) {
+func (s *SubTimelineFixerHelperEx) processWithFFSubSync(ctx context.Context, videoFileFullPath, srcSubFPath string) (string, error) {
 	if s.fixerConfig.Engine != settings.TimelineFixerEngineFFSubSync {
 		return "", fmt.Errorf("unsupported timeline fixer engine: %s", s.fixerConfig.Engine)
 	}
@@ -391,17 +410,22 @@ func (s *SubTimelineFixerHelperEx) processWithFFSubSync(videoFileFullPath, srcSu
 	if err != nil {
 		return "", err
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), ffsubsyncTimeout)
+	cmdCtx, cancel := context.WithTimeout(ctx, ffsubsyncTimeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, ffsubsyncBin, args...)
+	cmd := exec.CommandContext(cmdCtx, ffsubsyncBin, args...)
 	output := bytes.NewBuffer(nil)
 	cmd.Stdout = output
 	cmd.Stderr = output
-	if err := cmd.Run(); err != nil && pkg.IsFile(tmpOutputPath) == false {
-		if ctx.Err() == context.DeadlineExceeded {
+	runErr := cmd.Run()
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		_ = os.Remove(tmpOutputPath)
+		return "", ctxErr
+	}
+	if runErr != nil && pkg.IsFile(tmpOutputPath) == false {
+		if cmdCtx.Err() == context.DeadlineExceeded {
 			return "", fmt.Errorf("ffsubsync 超时（%s）; output=%s", ffsubsyncTimeout, strings.TrimSpace(output.String()))
 		}
-		return "", fmt.Errorf("ffsubsync failed: %w; output=%s", err, strings.TrimSpace(output.String()))
+		return "", fmt.Errorf("ffsubsync failed: %w; output=%s", runErr, strings.TrimSpace(output.String()))
 	}
 	if pkg.IsFile(tmpOutputPath) == false {
 		return "", fmt.Errorf("ffsubsync produced no output: %s; output=%s", srcSubFPath, strings.TrimSpace(output.String()))
@@ -444,6 +468,10 @@ func (s *SubTimelineFixerHelperEx) processWithFFSubSync(videoFileFullPath, srcSu
 		return msg, nil
 	}
 
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		_ = os.Remove(tmpOutputPath)
+		return "", ctxErr
+	}
 	if pkg.IsFile(srcSubFPath+sub_timeline_fixer.BackUpExt) == true {
 		if err := os.Remove(srcSubFPath + sub_timeline_fixer.BackUpExt); err != nil {
 			_ = os.Remove(tmpOutputPath)
