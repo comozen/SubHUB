@@ -17,6 +17,25 @@ type Cue struct {
 
 var timeLineRegexp = regexp.MustCompile(`^\s*(\d{1,2}:\d{2}:\d{2}[,.]\d{1,3})\s*-->\s*(\d{1,2}:\d{2}:\d{2}[,.]\d{1,3})`)
 
+var srtTimeMsRe = regexp.MustCompile(`^(\d{1,2}):(\d{2}):(\d{2})[,.](\d{1,3})$`)
+
+// SrtTimeToMs 把 "HH:MM:SS,mmm" 解析为毫秒，格式不符返回 false。
+func SrtTimeToMs(value string) (int64, bool) {
+	m := srtTimeMsRe.FindStringSubmatch(strings.TrimSpace(value))
+	if m == nil {
+		return 0, false
+	}
+	h, _ := strconv.Atoi(m[1])
+	mi, _ := strconv.Atoi(m[2])
+	s, _ := strconv.Atoi(m[3])
+	msStr := m[4]
+	for len(msStr) < 3 {
+		msStr += "0"
+	}
+	ms, _ := strconv.Atoi(msStr)
+	return int64(h)*3600000 + int64(mi)*60000 + int64(s)*1000 + int64(ms), true
+}
+
 // ParseSrt 解析 SRT，只取序号、时间轴与文本，不做任何清洗
 func ParseSrt(content string) ([]Cue, error) {
 

@@ -62,10 +62,17 @@ type TranslateCompareCue struct {
 	Target string `json:"target"`
 }
 
+// TranslateCompareWarning 对照浮层里展示的单条质量问题（现算，不落库）
+type TranslateCompareWarning struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
+}
+
 type ReplyTaskCompare struct {
-	VideoName  string                `json:"video_name"`
-	SourceLang string                `json:"source_lang"`
-	TargetLang string                `json:"target_lang"`
-	Status     string                `json:"status"`
-	Cues       []TranslateCompareCue `json:"cues"`
+	VideoName  string                    `json:"video_name"`
+	SourceLang string                    `json:"source_lang"`
+	TargetLang string                    `json:"target_lang"`
+	Status     string                    `json:"status"`
+	Cues       []TranslateCompareCue     `json:"cues"`
+	Warnings   []TranslateCompareWarning `json:"warnings"`
 }

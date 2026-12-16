@@ -158,6 +158,7 @@ func (cb *ControllerBase) TaskCompare(c *gin.Context) {
 			TargetLang: record.TargetLang,
 			Status:     backend2.CompareStatusReady,
 			Cues:       cues,
+			Warnings:   compareWarningsFromBilingual(bilingual),
 		})
 		return
 	}
@@ -193,17 +194,16 @@ func (cb *ControllerBase) TaskCompare(c *gin.Context) {
 		return
 	}
 
+	// 译文时间只解析一次，避免 O(N×M) 次正则
+	targetSpans := buildTargetSpans(targetCues)
 	cues := make([]backend2.TranslateCompareCue, 0, len(sourceCues))
-	for i := range sourceCues {
-		oneCue := backend2.TranslateCompareCue{
-			Start:  sourceCues[i].Start,
-			End:    sourceCues[i].End,
-			Source: sourceCues[i].Text,
-		}
-		if i < len(targetCues) {
-			oneCue.Target = targetCues[i].Text
-		}
-		cues = append(cues, oneCue)
+	for _, sc := range sourceCues {
+		cues = append(cues, backend2.TranslateCompareCue{
+			Start:  sc.Start,
+			End:    sc.End,
+			Source: sc.Text,
+			Target: targetTextByTime(sc, targetSpans),
+		})
 	}
 
 	c.JSON(http.StatusOK, backend2.ReplyTaskCompare{
@@ -212,7 +212,65 @@ func (cb *ControllerBase) TaskCompare(c *gin.Context) {
 		TargetLang: record.TargetLang,
 		Status:     backend2.CompareStatusReady,
 		Cues:       cues,
+		Warnings:   compareWarnings(sourceCues, targetCues),
 	})
+}
+
+// compareWarnings 现算一份译文质量问题，供对照浮层展示（不落库，结果确定）
+func compareWarnings(source, target []translate_eval.Cue) []backend2.TranslateCompareWarning {
+	violations := translate_eval.ValidateTranslation(source, target, translate_eval.ValidateOptions{})
+	out := make([]backend2.TranslateCompareWarning, 0, len(violations))
+	for _, v := range violations {
+		out = append(out, backend2.TranslateCompareWarning{Code: v.Code, Message: v.Message})
+	}
+	return out
+}
+
+func compareWarningsFromBilingual(bilingual []translate_eval.BilingualCue) []backend2.TranslateCompareWarning {
+	src := make([]translate_eval.Cue, len(bilingual))
+	tgt := make([]translate_eval.Cue, len(bilingual))
+	for i, b := range bilingual {
+		src[i] = translate_eval.Cue{Start: b.Start, End: b.End, Text: b.English}
+		tgt[i] = translate_eval.Cue{Start: b.Start, End: b.End, Text: b.Chinese}
+	}
+	return compareWarnings(src, tgt)
+}
+
+// targetSpan 预解析好的译文时间区间，避免对照时反复正则解析
+type targetSpan struct {
+	start int64
+	end   int64
+	text  string
+}
+
+func buildTargetSpans(targets []translate_eval.Cue) []targetSpan {
+	spans := make([]targetSpan, 0, len(targets))
+	for _, t := range targets {
+		ts, ok1 := translate_eval.SrtTimeToMs(t.Start)
+		te, ok2 := translate_eval.SrtTimeToMs(t.End)
+		if !ok1 || !ok2 {
+			continue
+		}
+		spans = append(spans, targetSpan{start: ts, end: te, text: t.Text})
+	}
+	return spans
+}
+
+// targetTextByTime 拼出与源 cue 时间区间重叠的译文。直译 1:1 完全一致；
+// 精译合并/拆分后仍能按时间对齐（一条源可能对应多条或零条译文）。
+func targetTextByTime(src translate_eval.Cue, spans []targetSpan) string {
+	ss, ok1 := translate_eval.SrtTimeToMs(src.Start)
+	se, ok2 := translate_eval.SrtTimeToMs(src.End)
+	if !ok1 || !ok2 {
+		return ""
+	}
+	parts := make([]string, 0)
+	for _, s := range spans {
+		if s.start < se && ss < s.end { // 区间重叠即命中
+			parts = append(parts, s.text)
+		}
+	}
+	return strings.Join(parts, " ")
 }
 
 // ensureSourceSub 给旧记录补上源字幕缓存，导出失败时前端会一直停在准备中，由用户重试

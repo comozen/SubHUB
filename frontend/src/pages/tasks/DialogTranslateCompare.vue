@@ -25,17 +25,27 @@
         <div v-else-if="error" class="csf-overlay__empty text-negative">{{ error }}</div>
         <div v-else-if="cues.length === 0" class="csf-overlay__empty">没有可对照的字幕</div>
 
-        <q-virtual-scroll v-else :items="cues" separator class="compare-dialog__list">
-          <template #default="{ item }">
-            <q-item dense class="compare-dialog__row">
-              <q-item-section side class="compare-dialog__time">{{ item.start }}</q-item-section>
+        <template v-else>
+          <div v-if="warnings.length" class="compare-dialog__warnings">
+            <div class="compare-dialog__warnings-head">检测到 {{ warnings.length }} 处质量问题</div>
+            <ul class="compare-dialog__warnings-list">
+              <li v-for="(w, i) in warnings.slice(0, 50)" :key="i">{{ w.message }}</li>
+              <li v-if="warnings.length > 50">… 还有 {{ warnings.length - 50 }} 条</li>
+            </ul>
+          </div>
 
-              <q-item-section class="compare-dialog__source">{{ item.source }}</q-item-section>
+          <q-virtual-scroll :items="cues" separator class="compare-dialog__list">
+            <template #default="{ item }">
+              <q-item dense class="compare-dialog__row">
+                <q-item-section side class="compare-dialog__time">{{ item.start }}</q-item-section>
 
-              <q-item-section class="compare-dialog__target">{{ item.target }}</q-item-section>
-            </q-item>
-          </template>
-        </q-virtual-scroll>
+                <q-item-section class="compare-dialog__source">{{ item.source }}</q-item-section>
+
+                <q-item-section class="compare-dialog__target">{{ item.target }}</q-item-section>
+              </q-item>
+            </template>
+          </q-virtual-scroll>
+        </template>
       </q-card-section>
     </q-card>
   </q-dialog>
@@ -70,6 +80,7 @@ const error = ref('');
 const data = ref(null);
 
 const cues = computed(() => data.value?.cues ?? []);
+const warnings = computed(() => data.value?.warnings ?? []);
 
 const hint = computed(() => {
   if (data.value === null) {
@@ -186,10 +197,38 @@ watch(
   min-height: 0;
   height: min(70vh, 640px);
   padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 质量问题区在条目上方，限高可滚，不挤占过多列表空间 */
+.compare-dialog__warnings {
+  flex: 0 0 auto;
+  max-height: 38%;
+  overflow-y: auto;
+  padding: var(--csf-space-2) var(--csf-space-5);
+  border-bottom: 1px solid var(--csf-border-subtle, rgba(0, 0, 0, 0.08));
+  background: var(--csf-warning-bg, rgba(255, 193, 7, 0.08));
+}
+
+.compare-dialog__warnings-head {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--csf-warning, #b26a00);
+  margin-bottom: var(--csf-space-1);
+}
+
+.compare-dialog__warnings-list {
+  margin: 0;
+  padding-left: 1.1em;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--csf-text-secondary);
 }
 
 .compare-dialog__list {
-  height: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 .compare-dialog__row {

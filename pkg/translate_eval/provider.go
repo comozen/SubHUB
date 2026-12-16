@@ -8,6 +8,8 @@ type providerSpec struct {
 	Path                string
 	MaxTokensField      string
 	SupportsTemperature bool
+	// SupportsStream 是否走 SSE 流式（用于复读守卫）；不支持的走一次性返回
+	SupportsStream bool
 	// SystemInTopLevel Claude 那种 system 是顶层字段、走 /messages 的格式
 	SystemInTopLevel bool
 	AuthHeaders      func(apiKey string) map[string]string
@@ -42,6 +44,7 @@ var openAICompatibleSpec = providerSpec{
 	Path:                "/chat/completions",
 	MaxTokensField:      "max_tokens",
 	SupportsTemperature: true,
+	SupportsStream:      true,
 	AuthHeaders:         bearerAuth,
 }
 

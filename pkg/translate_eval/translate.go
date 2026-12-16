@@ -3,6 +3,7 @@ package translate_eval
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 )
@@ -85,14 +86,9 @@ func Translate(ctx context.Context, client *LLMClient, source []Cue, systemPromp
 			retrySource[i].Text = protectedTexts[idx]
 		}
 
-		reply, retryUsage, err := client.Chat(ctx, systemPrompt, buildTranslateUser(retrySource, brief))
+		retryTexts, retryMissing, retryUsage, err := callTranslate(ctx, client, systemPrompt, buildTranslateUser(retrySource, brief), len(retrySource))
 		usage = usage.Add(retryUsage)
 		if err != nil {
-			break
-		}
-
-		retryTexts, retryMissing, parseErr := parseTranslateReply(reply, len(retrySource))
-		if parseErr != nil {
 			break
 		}
 
@@ -119,8 +115,14 @@ func Translate(ctx context.Context, client *LLMClient, source []Cue, systemPromp
 
 func callTranslate(ctx context.Context, client *LLMClient, system, user string, expected int) ([]string, []int, Usage, error) {
 
-	reply, usage, err := client.Chat(ctx, system, user)
+	reply, usage, err := client.ChatStream(ctx, system, user)
 	if err != nil {
+		// 复读被中止：尽量从已产出部分恢复，缺失条目交给上层重试
+		if errors.Is(err, ErrRepetitiveOutput) {
+			if texts, missing, perr := parseTranslateReply(reply, expected); perr == nil {
+				return texts, missing, usage, nil
+			}
+		}
 		return nil, nil, usage, err
 	}
 

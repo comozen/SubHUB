@@ -218,10 +218,29 @@ func (cb *ControllerBase) runTranslate(ctx context.Context, recordID uint, video
 	}
 	updateRecord(map[string]interface{}{"stage": models.TranslateStageTranslating})
 
-	translated, usage, err := sub_translate.Translate(ctx, client, sourceCues, &brief, batchSize, func(doneCues int) {
-		updateRecord(map[string]interface{}{"done_cues": doneCues})
+	strategy := sub_translate.StrategyByName("") // 默认直译；未来按设置切精译
+	result, err := strategy.Translate(ctx, sub_translate.StrategyRequest{
+		Client:     client,
+		SourceCues: sourceCues,
+		Brief:      &brief,
+		BatchSize:  batchSize,
+		Progress: func(doneCues int) {
+			updateRecord(map[string]interface{}{"done_cues": doneCues})
+		},
 	})
-	usage = usage.Add(briefUsage)
+	translated := result.Cues
+	usage := result.Usage.Add(briefUsage)
+	if len(result.Warnings) > 0 {
+		cb.log.Warnln("runTranslate quality warnings", recordID, strategy.Name(), len(result.Warnings))
+		const warnLogCap = 20
+		for i, v := range result.Warnings {
+			if i >= warnLogCap {
+				cb.log.Warnf("runTranslate warnings truncated, %d more", len(result.Warnings)-warnLogCap)
+				break
+			}
+			cb.log.Warnf("runTranslate warning [%s] %s", v.Code, v.Message)
+		}
+	}
 	if err != nil {
 		status := models.TaskStatusFailed
 		message := err.Error()
@@ -274,7 +293,8 @@ func (cb *ControllerBase) runTranslate(ctx context.Context, recordID uint, video
 	})
 
 	cb.log.Infoln("runTranslate done", recordID, subFPath, len(translated), "cues",
-		usage.PromptTokens, usage.CompletionTokens)
+		"prompt", usage.PromptTokens, "completion", usage.CompletionTokens,
+		"reasoning", usage.ReasoningTokens, "cached", usage.CachedInputTokens)
 
 	cb.videoListHelper.RefreshOneVideoSubs(videoFPath)
 	cb.refreshMediaServerAfterSubtitleChange(videoFPath)
