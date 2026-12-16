@@ -7,12 +7,16 @@ import (
 	"testing"
 
 	"github.com/comozen/SubHUB/pkg/log_helper"
+	"github.com/comozen/SubHUB/pkg/settings"
 	"github.com/comozen/SubHUB/pkg/sub_formatter/common"
 )
 
 // 视频名自带语言段时，normal formatter 会把 .zh.chs[<ProviderId>_danmu].ass 整段当成扩展名，
 // 改名后前缀不再等于视频名，弹幕会从字幕列表里消失。弹幕命名固定，不参与命名格式转换。
 func TestAutoDetectThenChangeToSkipsDanmaku(t *testing.T) {
+	// 系列扫描会读视频扩展名设置，需要先初始化配置根目录
+	settings.SetConfigRootPath(t.TempDir())
+
 	root := t.TempDir()
 	seriesDir := filepath.Join(root, "Show")
 	if err := os.MkdirAll(seriesDir, 0o755); err != nil {
