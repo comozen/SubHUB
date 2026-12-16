@@ -1,15 +1,15 @@
 <template>
   <q-page class="page-shell task-list">
-    <div v-if="loading === false && tasks.length === 0" class="task-list__empty">
-      还没有任务。翻译内封字幕、校准外挂字幕时间轴后都会出现在这里。
+    <div v-if="showEmpty" class="task-list__empty">
+      {{ isSearching ? '没有匹配的任务。' : '还没有任务。翻译内封字幕、校准外挂字幕时间轴后都会出现在这里。' }}
     </div>
 
-    <q-list v-else separator class="task-list__items app-surface">
+    <q-list v-else separator class="task-list__items app-surface app-surface--no-blur">
       <q-item v-for="task in filteredTasks" :key="task.id" class="task-list__item">
         <q-item-section avatar class="task-list__poster-wrap">
           <q-img
             v-if="task.poster_url"
-            :src="getUrl(task.poster_url)"
+            :src="getUrl(task.poster_thumb_url || task.poster_url)"
             class="task-list__poster"
             no-spinner
             fit="cover"
@@ -109,18 +109,26 @@
           </div>
         </q-item-section>
       </q-item>
-    </q-list>
+      <!-- 加载行放在列表卡片内部：有更多时整行可点，全部加载完给一行收尾文案 -->
+      <q-item v-if="canLoadMore" clickable class="task-list__more" @click="loadMore">
+        <q-item-section class="task-list__more-section">
+          <q-spinner v-if="loadingMoreNow" size="16px" />
+          <q-icon v-else name="expand_more" size="18px" />
+          <span>加载更多任务</span>
+        </q-item-section>
+      </q-item>
 
-    <div v-if="hasMore" class="task-list__more">
-      <q-btn class="csf-btn-ghost" flat label="加载更早的任务" :loading="loadingMore" @click="loadMore" />
-    </div>
+      <q-item v-else class="task-list__more task-list__more--end">
+        <q-item-section class="task-list__more-section">已显示全部 {{ filteredTasks.length }} 个任务</q-item-section>
+      </q-item>
+    </q-list>
 
     <q-btn
       class="task-list__refresh"
       icon="refresh"
       color="primary"
       round
-      :loading="loading"
+      :loading="refreshing"
       title="刷新"
       aria-label="刷新任务列表"
       @click="load"
@@ -135,7 +143,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useQuasar } from 'quasar';
 import LibraryApi from 'src/api/LibraryApi';
 import { SystemMessage } from 'src/utils/message';
@@ -147,7 +155,7 @@ import DialogTranslateCompare from 'pages/tasks/DialogTranslateCompare';
 const $q = useQuasar();
 
 const POLL_INTERVAL = 3000;
-// 首屏和“加载更多”的页大小；轮询时按已加载窗口取数，避免冲掉更早的分页
+// 首屏和“加载更多”的页大小；轮询只取这一页并按 id 合并
 const PAGE_SIZE = 30;
 
 const tasks = ref([]);
@@ -155,17 +163,35 @@ const loading = ref(false);
 const loadingMore = ref(false);
 const hasMore = ref(false);
 
+// 搜索结果单独存一份：后端按 keyword 过滤，不受已加载的分页窗口限制，能命中更早的任务
+const searchTasks = ref([]);
+const searchLoading = ref(false);
+const searchHasMore = ref(false);
+let searchController = null;
+
 const showCompare = ref(false);
 const compareId = ref(0);
 
 let pollTimer = null;
+let pollActive = false;
+let pollInFlight = false;
+let pageHidden = false;
+// 赋值在 runPoll 之后，避免和 runPoll 互相提前引用
+let scheduleNextPoll = null;
 
-const filteredTasks = computed(() => {
-  if (pageSearchState.tasks === '') {
-    return tasks.value;
+const keyword = computed(() => pageSearchState.tasks ?? '');
+const isSearching = computed(() => keyword.value !== '');
+
+const filteredTasks = computed(() => (isSearching.value ? searchTasks.value : tasks.value));
+const canLoadMore = computed(() => (isSearching.value ? searchHasMore.value : hasMore.value));
+const loadingMoreNow = computed(() => (isSearching.value ? searchLoading.value : loadingMore.value));
+const refreshing = computed(() => (isSearching.value ? searchLoading.value : loading.value));
+
+const showEmpty = computed(() => {
+  if (isSearching.value) {
+    return searchLoading.value === false && searchTasks.value.length === 0;
   }
-  const lower = pageSearchState.tasks.toLowerCase();
-  return tasks.value.filter((task) => task.video_name.toLowerCase().includes(lower));
+  return loading.value === false && tasks.value.length === 0;
 });
 
 const isTranslate = (task) => task.kind === 'translate';
@@ -215,13 +241,140 @@ const progressLines = (task) => {
 };
 
 const stopPolling = () => {
+  pollActive = false;
   if (pollTimer !== null) {
-    clearInterval(pollTimer);
+    clearTimeout(pollTimer);
     pollTimer = null;
   }
 };
 
+const hasActiveIn = (list) => list.some((task) => task.status === 'running' || task.status === 'pending');
+
+// 轮询只回活跃任务的这几个字段，其余字段不动已加载的记录
+const LIGHT_FIELDS = ['status', 'stage', 'total_cues', 'done_cues', 'batch_size', 'error_message', 'result_message'];
+
+// 上一轮还在跑的任务 id，用来发现「刚结束」的任务
+const homeActive = { ids: new Set() };
+const searchActive = { ids: new Set() };
+
+// 就地更新：没变的记录保持同一个对象引用，整窗不会重渲染
+const patchTasks = (list, patches) => {
+  if (patches.length === 0) {
+    return list;
+  }
+
+  const byId = new Map(patches.map((task) => [task.id, task]));
+  let changed = false;
+  const next = list.map((task) => {
+    const patch = byId.get(task.id);
+    if (patch === undefined) {
+      return task;
+    }
+
+    let dirty = false;
+    const updated = { ...task };
+    LIGHT_FIELDS.forEach((field) => {
+      if (patch[field] !== undefined && patch[field] !== task[field]) {
+        updated[field] = patch[field];
+        dirty = true;
+      }
+    });
+    if (dirty === false) {
+      return task;
+    }
+    changed = true;
+    return updated;
+  });
+
+  return changed ? next : list;
+};
+
+const fetchActiveTasks = async (keywordValue) => {
+  const params = { limit: PAGE_SIZE, light: 1 };
+  if (keywordValue !== '') {
+    params.keyword = keywordValue;
+  }
+  const [res, err] = await LibraryApi.getTasks(params);
+  if (err !== null) {
+    return null;
+  }
+  return res?.tasks ?? [];
+};
+
+// 一轮轮询：只取活跃任务就地更新；出现窗口里没有的新任务、或有任务刚结束时，整窗刷新一次拿完整字段
+async function pollWindow(listRef, activeState, keywordValue, refresh) {
+  const patches = await fetchActiveTasks(keywordValue);
+  if (patches === null) {
+    stopPolling();
+    return;
+  }
+
+  const known = new Set(listRef.value.map((task) => task.id));
+  const patchIds = new Set(patches.map((task) => task.id));
+  const hasUnknown = patches.some((task) => known.has(task.id) === false);
+  const justFinished = [...activeState.ids].some((id) => patchIds.has(id) === false && known.has(id));
+  activeState.ids = patchIds;
+
+  if (hasUnknown || justFinished) {
+    await refresh();
+    return;
+  }
+
+  listRef.value = patchTasks(listRef.value, patches);
+}
+
+const ensurePolling = () => {
+  if (hasActiveIn(tasks.value) === false && hasActiveIn(searchTasks.value) === false) {
+    stopPolling();
+    return;
+  }
+  pollActive = true;
+  scheduleNextPoll();
+};
+
+// 搜索词变化后重新查服务端；清空搜索词时只清结果，不动正常列表窗口
+async function runSearch() {
+  if (searchController !== null) {
+    searchController.abort();
+    searchController = null;
+  }
+
+  if (isSearching.value === false) {
+    searchTasks.value = [];
+    searchHasMore.value = false;
+    searchLoading.value = false;
+    return;
+  }
+
+  const controller = new AbortController();
+  searchController = controller;
+  searchLoading.value = true;
+  const [res, err] = await LibraryApi.getTasks(
+    { limit: PAGE_SIZE, keyword: keyword.value },
+    { signal: controller.signal }
+  );
+  if (controller.signal.aborted) {
+    return;
+  }
+  searchController = null;
+  searchLoading.value = false;
+
+  if (err !== null) {
+    SystemMessage.error(err.message);
+    return;
+  }
+
+  searchTasks.value = res?.tasks ?? [];
+  searchHasMore.value = res?.has_more === true;
+  ensurePolling();
+}
+
 async function load() {
+  if (isSearching.value) {
+    await runSearch();
+    return;
+  }
+
   loading.value = true;
   const limit = Math.max(PAGE_SIZE, tasks.value.length);
   const [res, err] = await LibraryApi.getTasks({ limit });
@@ -235,23 +388,72 @@ async function load() {
 
   tasks.value = res?.tasks ?? [];
   hasMore.value = res?.has_more === true;
-
-  const hasActive = tasks.value.some((task) => task.status === 'running' || task.status === 'pending');
-  if (hasActive && pollTimer === null) {
-    pollTimer = setInterval(load, POLL_INTERVAL);
-  } else if (hasActive === false) {
-    stopPolling();
-  }
+  ensurePolling();
 }
 
+// 上一轮没结束就不叠新一轮：接口变慢时请求不会堆叠
+async function runPoll() {
+  pollTimer = null;
+  if (pollActive === false || pollInFlight) {
+    return;
+  }
+
+  pollInFlight = true;
+  try {
+    if (isSearching.value) {
+      await pollWindow(searchTasks, searchActive, keyword.value, runSearch);
+    } else {
+      await pollWindow(tasks, homeActive, '', load);
+    }
+  } finally {
+    pollInFlight = false;
+  }
+
+  if (pollActive === false) {
+    return;
+  }
+  // 两个窗口都没有活跃任务才停
+  if (hasActiveIn(tasks.value) === false && hasActiveIn(searchTasks.value) === false) {
+    stopPolling();
+    return;
+  }
+  scheduleNextPoll();
+}
+
+// 等这一轮结束再排下一轮；页面不可见时不排
+scheduleNextPoll = () => {
+  if (pollActive === false || pageHidden || pollTimer !== null) {
+    return;
+  }
+  pollTimer = setTimeout(runPoll, POLL_INTERVAL);
+};
+
 async function loadMore() {
-  const last = tasks.value[tasks.value.length - 1];
+  if (loadingMoreNow.value) {
+    return;
+  }
+
+  const list = filteredTasks.value;
+  const last = list[list.length - 1];
   if (!last) {
     return;
   }
-  loadingMore.value = true;
-  const [res, err] = await LibraryApi.getTasks({ limit: PAGE_SIZE, before_id: last.id });
-  loadingMore.value = false;
+
+  const searching = isSearching.value;
+  const params = { limit: PAGE_SIZE, before_id: last.id };
+  if (searching) {
+    params.keyword = keyword.value;
+    searchLoading.value = true;
+  } else {
+    loadingMore.value = true;
+  }
+
+  const [res, err] = await LibraryApi.getTasks(params);
+  if (searching) {
+    searchLoading.value = false;
+  } else {
+    loadingMore.value = false;
+  }
 
   if (err !== null) {
     SystemMessage.error(err.message);
@@ -259,10 +461,15 @@ async function loadMore() {
   }
 
   // 轮询可能刚插入了新记录，按 id 去重后再接在尾部
-  const seen = new Set(tasks.value.map((task) => task.id));
+  const seen = new Set(list.map((task) => task.id));
   const older = (res?.tasks ?? []).filter((task) => !seen.has(task.id));
-  tasks.value = tasks.value.concat(older);
-  hasMore.value = res?.has_more === true;
+  if (searching) {
+    searchTasks.value = searchTasks.value.concat(older);
+    searchHasMore.value = res?.has_more === true;
+  } else {
+    tasks.value = tasks.value.concat(older);
+    hasMore.value = res?.has_more === true;
+  }
 }
 
 const isRunning = (task) => task.status === 'running' || task.status === 'pending';
@@ -324,8 +531,43 @@ const formatTime = (value) => {
   return new Date(value).toLocaleString('zh-CN', { hour12: false });
 };
 
-onMounted(load);
-onBeforeUnmount(stopPolling);
+watch(keyword, () => {
+  runSearch();
+  if (isSearching.value === false) {
+    // 搜索期间正常列表窗口没有跟着轮询，退出搜索时补一次刷新
+    load();
+  }
+});
+
+const handleVisibilityChange = () => {
+  pageHidden = document.visibilityState !== 'visible';
+  if (pageHidden) {
+    // 页面不可见时暂停轮询，省掉后台标签页的请求
+    if (pollTimer !== null) {
+      clearTimeout(pollTimer);
+      pollTimer = null;
+    }
+    return;
+  }
+
+  // 切回页面：别的标签页或外部 API 可能新建了任务，补一次整窗刷新并恢复轮询
+  load();
+};
+
+onMounted(() => {
+  pageHidden = document.visibilityState !== 'visible';
+  document.addEventListener('visibilitychange', handleVisibilityChange);
+  load();
+});
+
+onBeforeUnmount(() => {
+  stopPolling();
+  document.removeEventListener('visibilitychange', handleVisibilityChange);
+  if (searchController !== null) {
+    searchController.abort();
+    searchController = null;
+  }
+});
 </script>
 
 <style scoped lang="scss">
@@ -359,10 +601,24 @@ onBeforeUnmount(stopPolling);
   border-radius: var(--csf-radius-md);
 }
 
+/* 加载更多是列表底部的一行，和任务卡片同一个面，整行可点 */
 .task-list__more {
+  padding: 0 var(--csf-space-4);
+  color: var(--csf-text-muted);
+}
+
+.task-list__more-section {
   display: flex;
+  flex-direction: row;
+  align-items: center;
   justify-content: center;
-  margin-top: var(--csf-space-3);
+  gap: var(--csf-space-2);
+  min-height: 44px;
+  font-size: 13px;
+}
+
+.task-list__more--end {
+  color: var(--csf-text-subtle);
 }
 
 .task-list__item {

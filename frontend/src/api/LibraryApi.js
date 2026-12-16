@@ -5,24 +5,24 @@ class LibraryApi extends BaseApi {
 
   refreshLibrary = () => this.http('/v1/video/list/refresh_main_list', {}, 'POST');
 
-  getList = () => this.http('/v1/video/list/video_main_list');
+  getList = (config) => this.http('/v1/video/list/video_main_list', {}, 'GET', config);
 
   getWatchStatus = () => this.http('/v1/library/watch/status');
 
   toggleWatch = (enabled) => this.http('/v1/library/watch/toggle', { enabled }, 'POST');
 
-  getMoviePoster = (data) => this.http(`/v1/video/list/movie_poster`, data, 'POST');
+  getMoviePoster = (data, config) => this.http(`/v1/video/list/movie_poster`, data, 'POST', config);
 
-  getTvPoster = (data) => this.http(`/v1/video/list/series_poster`, data, 'POST');
+  getTvPoster = (data, config) => this.http(`/v1/video/list/series_poster`, data, 'POST', config);
 
-  getMovieDetail = (data) => this.http(`/v1/video/list/one_movie_subs`, data, 'POST');
+  getMovieDetail = (data, config) => this.http(`/v1/video/list/one_movie_subs`, data, 'POST', config);
 
-  getTvDetail = (data) => this.http(`/v1/video/list/one_series_subs`, data, 'POST');
+  getTvDetail = (data, config) => this.http(`/v1/video/list/one_series_subs`, data, 'POST', config);
 
   // 翻译已改成后台任务，接口立即返回记录 ID
   translateEmbeddedSub = (data) => this.http(`/v1/subtitles/translate_embedded`, data, 'POST');
 
-  getTasks = (params = {}) => this.http('/v1/tasks', params, 'GET');
+  getTasks = (params, config) => this.http('/v1/tasks', params ?? {}, 'GET', config);
 
   deleteTask = (id) => this.http(`/v1/tasks/${id}`, {}, 'DELETE');
 

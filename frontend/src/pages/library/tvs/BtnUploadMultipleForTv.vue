@@ -165,7 +165,6 @@ import { reactive, ref } from 'vue';
 import { getSubtitleUploadList } from 'pages/library/use-library';
 import LibraryApi from 'src/api/LibraryApi';
 import { SystemMessage } from 'src/utils/message';
-import eventBus from 'vue3-eventbus';
 import { getEpisode } from 'src/utils/subtitle';
 
 const props = defineProps({
@@ -229,12 +228,11 @@ const upload = async () => {
       continue;
     }
     success.push({ name: file.name, episode: item.episode });
-    // eslint-disable-next-line no-await-in-loop
+  }
+
+  // 全部提交完再刷新一次队列，之后由队列轮询接手进度
+  if (success.length > 0) {
     await getSubtitleUploadList();
-    // sleep 1s
-    // eslint-disable-next-line no-await-in-loop,no-promise-executor-return
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-    eventBus.emit('subtitle-uploaded');
   }
 
   submitting.value = false;

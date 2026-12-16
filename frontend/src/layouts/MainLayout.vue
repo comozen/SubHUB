@@ -21,7 +21,7 @@
         <div class="app-toolbar__right">
           <q-input
             v-if="searchTarget"
-            v-model="pageSearchState[searchTarget.key]"
+            v-model="searchInput"
             outlined
             dense
             clearable
@@ -125,7 +125,7 @@
 
 <script setup>
 import routes from 'src/router/routes';
-import { computed, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import DialogAccountSettings from 'layouts/DialogAccountSettings';
 import MenuItem from 'layouts/MenuItem';
@@ -152,6 +152,46 @@ const searchTargets = {
   tasks: { key: 'tasks', placeholder: '搜索视频名' },
 };
 const searchTarget = computed(() => searchTargets[router.currentRoute.value.name] ?? null);
+
+// 列表过滤是全量计算，输入停顿 200ms 后再写进 pageSearchState，避免逐键重算
+const SEARCH_DEBOUNCE_MS = 200;
+const searchInput = ref('');
+let searchTimer = null;
+
+watch(searchInput, (val) => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => {
+    const target = searchTarget.value;
+    if (target) {
+      pageSearchState[target.key] = val ?? '';
+    }
+  }, SEARCH_DEBOUNCE_MS);
+});
+
+// 切页时换成该页面已保存的关键字，丢弃上一次页面还没落地的输入
+watch(
+  searchTarget,
+  (target) => {
+    clearTimeout(searchTimer);
+    searchInput.value = target ? pageSearchState[target.key] ?? '' : '';
+  },
+  { immediate: true }
+);
+
+// 页面侧直接改关键字（如搜索无匹配时一键清空）时同步回输入框
+watch(
+  () => (searchTarget.value ? pageSearchState[searchTarget.value.key] ?? '' : ''),
+  (stored) => {
+    if (stored !== (searchInput.value ?? '')) {
+      clearTimeout(searchTimer);
+      searchInput.value = stored;
+    }
+  }
+);
+
+onBeforeUnmount(() => {
+  clearTimeout(searchTimer);
+});
 
 const watchEnabled = ref(false);
 const watchSubmitting = ref(false);

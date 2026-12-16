@@ -25,7 +25,6 @@ import { ref, watch, watchEffect } from 'vue';
 import { getSubtitleUploadList, subtitleUploadList } from 'pages/library/use-library';
 import LibraryApi from 'src/api/LibraryApi';
 import { SystemMessage } from 'src/utils/message';
-import eventBus from 'vue3-eventbus';
 
 const props = defineProps({
   path: String,
@@ -62,7 +61,6 @@ const upload = async () => {
     timeout: 3000,
   });
   await getSubtitleUploadList();
-  eventBus.emit('subtitle-uploaded');
 };
 
 watch(uploadFile, () => {

@@ -6,8 +6,8 @@
           <q-tab v-for="item in tabs" :key="item.name" :name="item.name" :label="item.label" :icon="item.icon" />
         </q-tabs>
 
-        <q-card flat class="settings-shell__card app-surface">
-          <q-form @submit="submitAll" class="settings-shell__form">
+        <q-card flat class="settings-shell__card app-surface app-surface--no-blur">
+          <q-form @submit="handleSubmit" class="settings-shell__form">
             <q-tab-panels v-model="tab" animated class="settings-panels">
               <q-tab-panel v-for="group in tabGroups" :key="group.name" :name="group.name">
                 <div class="settings-section-stack">
@@ -52,6 +52,14 @@ import { formModel, submitAll, useSettings } from 'pages/settings/use-settings';
 import FormSubmitArea from 'pages/settings/FormSubmitArea';
 
 const tab = ref('library');
+
+// 提交时统一校验全部面板，没通过就跳到出错字段所在的 tab，页面上才看得到对应字段
+const handleSubmit = async () => {
+  const invalidTab = await submitAll();
+  if (invalidTab) {
+    tab.value = invalidTab;
+  }
+};
 
 const isSettingsLoaded = computed(() => Object.keys(formModel).length);
 

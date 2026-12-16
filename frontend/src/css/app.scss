@@ -198,6 +198,12 @@ a {
   background: var(--csf-surface-soft);
 }
 
+// 滚动的大容器不要 backdrop-filter：内容滚动时每帧都要重新模糊整块背景，
+// 核显和移动端上会明显掉帧。底色本身接近不透明（0.94），去掉模糊几乎看不出差别
+.app-surface--no-blur {
+  backdrop-filter: none;
+}
+
 .page-toolbar {
   display: flex;
   align-items: center;

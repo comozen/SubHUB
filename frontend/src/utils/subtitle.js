@@ -26,13 +26,6 @@ export const getEpisode = (filename) => {
 export const isDanmakuSub = (pathOrName) => /danmu/i.test(fileNameFromUrl(pathOrName));
 
 /**
- * 列表中是否存在非弹幕（对白）字幕，用于「已匹配字幕」口径
- * @param {string[]} list 字幕路径或 URL 列表
- * @returns {boolean}
- */
-export const hasNonDanmakuSub = (list = []) => list.some((pathOrName) => !isDanmakuSub(pathOrName));
-
-/**
  * 字幕状态胶囊，判定口径由后端给（与翻译选源一致）：
  * 弹幕独立，中字按「外挂优先、内封兜底」
  * @param {{has_danmaku?: boolean, has_external_chinese?: boolean, has_embedded_chinese?: boolean}} flags

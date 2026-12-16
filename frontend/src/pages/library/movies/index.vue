@@ -1,48 +1,45 @@
 <template>
   <q-page class="page-shell movie-index">
-    <div v-if="movies.length" class="movie-index__grid">
+    <div v-if="filteredMovies.length" class="movie-index__grid">
       <q-intersection v-for="item in filteredMovies" once :key="item.video_f_path" class="movie-index__grid-item">
         <list-item-movie :data="item" cover-height="240px" />
       </q-intersection>
     </div>
 
-    <div v-else class="q-my-md text-grey">
-      <div>当前没有可用视频，点击“更新媒体库”可以重新扫描目录。</div>
-      <btn-dialog-library-refresh class="q-mt-md" />
-    </div>
+    <library-empty-state
+      v-else-if="movies.length"
+      kind="movie"
+      mode="search"
+      :keyword="pageSearchState.movies ?? ''"
+      @clear="clearSearch"
+    />
+
+    <library-empty-state v-else-if="libraryListLoading === false" kind="movie" />
   </q-page>
 </template>
 
 <script setup>
-import { useLibrary } from 'pages/library/use-library';
-import { computed, reactive } from 'vue';
-import BtnDialogLibraryRefresh from 'pages/library/BtnLibraryRefresh';
+import { useLibrary, libraryListLoading } from 'pages/library/use-library';
+import { computed } from 'vue';
+import LibraryEmptyState from 'pages/library/LibraryEmptyState';
 import { pageSearchState } from 'src/store/pageSearchState';
-import { hasNonDanmakuSub } from 'src/utils/subtitle';
 import ListItemMovie from './ListItemMovie';
-
-const filterForm = reactive({
-  hasSubtitle: null,
-});
 
 const { movies } = useLibrary();
 
+// 搜索用的小写名在列表拉取时已经算好，这里只做过滤
 const filteredMovies = computed(() => {
-  let res = movies.value;
-
-  if (filterForm.hasSubtitle === true) {
-    res = movies.value.filter((item) => hasNonDanmakuSub(item.sub_f_path_list));
+  const keyword = (pageSearchState.movies ?? '').toLowerCase();
+  if (keyword === '') {
+    return movies.value;
   }
-  if (filterForm.hasSubtitle === false) {
-    res = movies.value.filter((item) => !hasNonDanmakuSub(item.sub_f_path_list));
-  }
-
-  if (pageSearchState.movies !== '') {
-    res = res.filter((item) => item.name.toLowerCase().includes(pageSearchState.movies.toLowerCase()));
-  }
-
-  return res;
+  return movies.value.filter((item) => item.searchKey.includes(keyword));
 });
+
+// 搜索无匹配时一键清空，顶栏搜索框会跟着同步
+const clearSearch = () => {
+  pageSearchState.movies = '';
+};
 </script>
 
 <style scoped lang="scss">

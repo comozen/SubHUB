@@ -3,6 +3,7 @@ package v1
 import (
 	"net/http"
 	"sync"
+	"sync/atomic"
 
 	"github.com/comozen/SubHUB/internal/backend/automation"
 	"github.com/comozen/SubHUB/pkg/downloader"
@@ -27,6 +28,7 @@ type ControllerBase struct {
 	restartSignal                   chan interface{}
 	libraryWatchMu                  sync.Mutex
 	libraryWatcher                  *library_watch.Watcher
+	cardCacheWarmUpRunning          atomic.Bool // 卡片缓存后台预热是否在跑
 }
 
 // scanStatus 扫描状态在后台 goroutine 写、HTTP handler 读，字段由锁保护

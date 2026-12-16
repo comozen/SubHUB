@@ -1,31 +1,26 @@
 <template>
   <div class="csf-field-group">
-    <div class="csf-field-row csf-field-row--stacked">
-      <div class="csf-field-row__label">
-        <div class="csf-field-row__title">字幕保存的命名格式</div>
-      </div>
-      <div class="csf-field-row__control">
-        <div class="name-format-list">
-          <div
-            v-for="(v, k) in SUB_NAME_FORMAT_NAME_MAP"
-            :key="k"
-            class="name-format-row"
-            :class="{ 'name-format-row--active': form.sub_name_formatter === ~~k }"
-          >
-            <div class="name-format-row__radio">
-              <q-radio v-model="form.sub_name_formatter" :val="~~k" />
-            </div>
-            <div class="name-format-row__content">
-              <div class="name-format-row__title">{{ v }}</div>
-              <div class="name-format-row__caption">{{ subNameFormatDescMap[k] }}</div>
-            </div>
+    <settings-field label="字幕保存的命名格式" stacked>
+      <div class="name-format-list">
+        <div
+          v-for="(v, k) in SUB_NAME_FORMAT_NAME_MAP"
+          :key="k"
+          class="name-format-row"
+          :class="{ 'name-format-row--active': form.sub_name_formatter === ~~k }"
+        >
+          <div class="name-format-row__radio">
+            <q-radio v-model="form.sub_name_formatter" :val="~~k" />
+          </div>
+          <div class="name-format-row__content">
+            <div class="name-format-row__title">{{ v }}</div>
+            <div class="name-format-row__caption">{{ subNameFormatDescMap[k] }}</div>
           </div>
         </div>
-        <q-banner dense class="csf-banner csf-banner--danger">
-          修改此选项后需要重启容器。下次启动时会批量整理字幕命名，耗时可能较长。
-        </q-banner>
       </div>
-    </div>
+      <q-banner dense class="csf-banner csf-banner--danger">
+        修改此选项后需要重启容器。下次启动时会批量整理字幕命名，耗时可能较长。
+      </q-banner>
+    </settings-field>
   </div>
 </template>
 
@@ -38,6 +33,7 @@ import {
 } from 'src/constants/SettingConstants';
 import { formModel } from 'pages/settings/use-settings';
 import { toRefs } from '@vueuse/core';
+import SettingsField from 'pages/settings/SettingsField';
 
 const subNameFormatDescMap = {
   [SUB_NAME_FORMAT_NORMAL]: '兼容性更好，AAA.zh.ass or AAA.zh.default.ass。',

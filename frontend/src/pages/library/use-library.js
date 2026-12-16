@@ -2,30 +2,22 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import LibraryApi from 'src/api/LibraryApi';
 import { SystemMessage } from 'src/utils/message';
 import config from 'src/config';
-import { LocalStorage } from 'quasar';
-import { useSettings } from 'pages/settings/use-settings';
+import { ensureSettings } from 'pages/settings/use-settings';
 
-export const getUrl = (basePath) => config.BACKEND_URL + basePath.split(/\/|\\/).join('/');
+export const getUrl = (basePath) => config.BACKEND_URL + basePath.replace(/\\/g, '/');
 
-export const coverRule = ref(LocalStorage.getItem('coverRule') ?? 'poster.jpg');
-
-export const originMovies = ref([]);
-export const originTvs = ref([]);
+// 列表拉取时一次性算好搜索用的小写名，搜索时不再逐键重算
+export const movies = ref([]);
+export const tvs = ref([]);
 
 // 主列表每次重新拉取后递增，预拉明细的卡片据此失效重拉（如更新媒体库完成后）
 export const libraryListVersion = ref(0);
 
-const movies = computed(() =>
-  originMovies.value.map((movie) => ({
-    ...movie,
-  }))
-);
+// 卡片缓存（海报 + 字幕标记）还在后台预热：此时列表不下发卡片数据，卡片等重拉列表，不做逐卡回退
+export const cardCacheWarming = ref(false);
 
-const tvs = computed(() =>
-  originTvs.value.map((tv) => ({
-    ...tv,
-  }))
-);
+// 首屏列表还没回来时为 true，页面据此不显示「媒体库为空」
+export const libraryListLoading = ref(true);
 
 export const libraryRefreshStatus = ref(null);
 export const subtitleUploadList = ref([]);
@@ -47,16 +39,65 @@ export const getLibraryRefreshStatus = async () => {
   return true;
 };
 
+let listController = null;
+
+// 预热未完成时按退避重拉列表，预热完成后卡片直接用列表数据
+const WARM_UP_RETRY_MS = [2000, 4000, 8000];
+let warmUpTimer = null;
+let warmUpAttempt = 0;
+// 有页面挂载时才算数，页面切走后不再为预热反复拉列表
+let warmUpOwners = 0;
+// 定时器只认这个入口，赋值在 getLibraryList 之后，避免两者互相提前引用
+let reloadList = null;
+
+const scheduleWarmUpRefresh = () => {
+  clearTimeout(warmUpTimer);
+  if (warmUpOwners === 0 || cardCacheWarming.value === false) {
+    warmUpAttempt = 0;
+    return;
+  }
+  const delay = WARM_UP_RETRY_MS[Math.min(warmUpAttempt, WARM_UP_RETRY_MS.length - 1)];
+  warmUpAttempt += 1;
+  warmUpTimer = setTimeout(() => {
+    reloadList();
+  }, delay);
+};
+
 export const getLibraryList = async () => {
-  const [res, err] = await LibraryApi.getList();
+  // 重新拉列表时取消上一次还没回来的请求：旧结果不会覆盖新结果，也不白占连接
+  if (listController !== null) {
+    listController.abort();
+  }
+  listController = new AbortController();
+  const controller = listController;
+  libraryListLoading.value = true;
+
+  const [res, err] = await LibraryApi.getList({ signal: controller.signal });
+  if (controller.signal.aborted) {
+    // 被更新的请求接管，loading 状态由它收尾
+    return;
+  }
+  libraryListLoading.value = false;
+
   if (err !== null) {
     SystemMessage.error(err.message);
   } else {
-    originMovies.value = res.movie_infos_v2;
-    originTvs.value = res.season_infos_v2;
+    movies.value = res.movie_infos_v2.map((movie) => ({
+      ...movie,
+      searchKey: movie.name.toLowerCase(),
+    }));
+    tvs.value = res.season_infos_v2.map((tv) => ({
+      ...tv,
+      searchKey: tv.name.toLowerCase(),
+    }));
+    cardCacheWarming.value = res.card_cache_warming === true;
     libraryListVersion.value += 1;
   }
+
+  scheduleWarmUpRefresh();
 };
+
+reloadList = getLibraryList;
 
 const pollRefreshStatusOnce = async () => {
   await sleep(1000);
@@ -161,25 +202,49 @@ const waitForTimelineFixResult = async ({ taskId, deadline }) => {
   return { status: 'failed', message: task.error_message || '任务已终止' };
 };
 
-export const useLibrary = () => {
-  useSettings();
+const ACTIVE_POLL_MS = 5000;
+const IDLE_POLL_MS = 30000;
 
-  const getSubtitleUploadListTimer = setInterval(() => {
-    getSubtitleUploadList();
-    getTimelineFixTasks();
-  }, 5000);
+// 队列和校时任务都空闲时退避到 30s，有任务在跑时回到 5s
+const hasActiveQueueWork = () =>
+  subtitleUploadList.value.length > 0 ||
+  timelineFixTasks.value.some((task) => task.status === 'pending' || task.status === 'running');
+
+export const useLibrary = () => {
+  ensureSettings();
+
+  let queuePollTimer = null;
+  let queuePollStopped = false;
+  const scheduleQueuePoll = (delay) => {
+    queuePollTimer = setTimeout(async () => {
+      await Promise.all([getSubtitleUploadList(), getTimelineFixTasks()]);
+      if (queuePollStopped) {
+        return;
+      }
+      scheduleQueuePoll(hasActiveQueueWork() ? ACTIVE_POLL_MS : IDLE_POLL_MS);
+    }, delay);
+  };
 
   onMounted(() => {
+    warmUpOwners += 1;
     getLibraryList();
     getLibraryRefreshStatus();
     getSubtitleUploadList();
     getTimelineFixTasks();
     checkLibraryRefreshStatus();
+    scheduleQueuePoll(ACTIVE_POLL_MS);
   });
 
   onBeforeUnmount(() => {
-    clearInterval(getSubtitleUploadListTimer);
+    queuePollStopped = true;
+    clearTimeout(queuePollTimer);
     stopLibraryStatusPolling();
+    // 电影页和剧集页共用同一份列表，最后一个页面卸载才停掉预热重拉
+    warmUpOwners = Math.max(0, warmUpOwners - 1);
+    if (warmUpOwners === 0) {
+      clearTimeout(warmUpTimer);
+      warmUpTimer = null;
+    }
   });
 
   return {

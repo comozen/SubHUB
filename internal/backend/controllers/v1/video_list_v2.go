@@ -3,10 +3,13 @@ package v1
 import (
 	"fmt"
 	"net/http"
+	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
+	"github.com/comozen/SubHUB/pkg"
 	"github.com/comozen/SubHUB/pkg/search"
 
 	mediaServerHelper "github.com/comozen/SubHUB/pkg/logic/media_server_helper"
@@ -82,8 +85,9 @@ func (cb *ControllerBase) rebuildMediaIndex() error {
 	if err = cb.downloader.SetMovieAndSeasonInfoV2(mainList); err != nil {
 		return err
 	}
-	// 字幕信息缓存一并作废，下次打开媒体库重新扫盘和 ffprobe
+	// 字幕信息和海报缓存一并作废，媒体库结构变了，旧的探测结果不能再用
 	cb.videoListHelper.ClearSubInfoCache()
+	cb.videoListHelper.ClearPosterCache()
 
 	msSettings := settings.Get().MediaServerSettings
 	if msSettings != nil && msSettings.Enable == true {
@@ -92,6 +96,9 @@ func (cb *ControllerBase) rebuildMediaIndex() error {
 			cb.log.Errorln("rebuildMediaIndex.RebuildItemIDCache", err)
 		}
 	}
+
+	// 后台重新补齐卡片缓存，列表接口后续就能直接下发海报和字幕标记
+	cb.WarmUpCardCache()
 
 	return nil
 }
@@ -110,10 +117,87 @@ func (cb *ControllerBase) VideoMainList(c *gin.Context) {
 		return
 	}
 
+	// 只读缓存下发卡片数据：列表接口里不扫盘、不跑 ffprobe，
+	// 未命中的项由后台预热补齐，补齐前前端回退到单卡接口
+	pathUrlMap := cb.GetPathUrlMap()
+	for i := range outMovieInfos {
+		cb.enrichMovieCardInfo(&outMovieInfos[i], pathUrlMap)
+	}
+	for i := range outSeasonInfo {
+		cb.enrichSeasonCardInfo(&outSeasonInfo[i], pathUrlMap)
+	}
+
 	c.JSON(http.StatusOK, backend2.ReplyMainList{
-		MovieInfos:  outMovieInfos,
-		SeasonInfos: outSeasonInfo,
+		MovieInfos:       outMovieInfos,
+		SeasonInfos:      outSeasonInfo,
+		CardCacheWarming: cb.cardCacheWarmUpRunning.Load(),
 	})
+}
+
+// enrichMovieCardInfo 只读缓存给电影补海报地址和字幕标记
+func (cb *ControllerBase) enrichMovieCardInfo(movieInfo *backend2.MovieInfoV2, pathUrlMap map[string]string) {
+
+	posterFPath, modUnix, hit := cb.videoListHelper.GetMoviePosterFromCache(movieInfo.VideoFPath)
+	if hit == true {
+		if posterFPath == "" {
+			// 明确告诉前端没有海报，不用再单独请求
+			emptyUrl := ""
+			movieInfo.PosterUrl = &emptyUrl
+			movieInfo.PosterThumbUrl = &emptyUrl
+		} else if desUrl, found := findSharePrefixPath(pathUrlMap, movieInfo.MainRootDirFPath); found == true {
+			posterUrl := path_helper.ChangePhysicalPathToSharePath(posterFPath, movieInfo.MainRootDirFPath, desUrl)
+			movieInfo.PosterUrl = &posterUrl
+			posterThumbUrl := path_helper.ChangePhysicalPathToThumbPath(posterFPath, movieInfo.MainRootDirFPath, desUrl, modUnix)
+			movieInfo.PosterThumbUrl = &posterThumbUrl
+		}
+	}
+
+	cacheEntry, hit := cb.videoListHelper.GetMovieSubCache(movieInfo.VideoFPath)
+	if hit == false {
+		return
+	}
+
+	hasExternalChinese, hasEmbeddedChinese, hasDanmaku := subtitleFlags(cacheEntry.SubFPathList, cacheEntry.EmbeddedSubs)
+	hasExternalSub := false
+	for _, subFPath := range cacheEntry.SubFPathList {
+		if sub_helper.IsDanmakuSub(subFPath) == false {
+			hasExternalSub = true
+			break
+		}
+	}
+
+	movieInfo.SubFlags = &backend2.CardSubFlags{
+		HasExternalChinese: hasExternalChinese,
+		HasEmbeddedChinese: hasEmbeddedChinese,
+		HasDanmaku:         hasDanmaku,
+		HasExternalSub:     hasExternalSub,
+	}
+}
+
+// enrichSeasonCardInfo 只读缓存给剧集补海报地址
+func (cb *ControllerBase) enrichSeasonCardInfo(seriesInfo *backend2.SeasonInfoV2, pathUrlMap map[string]string) {
+
+	posterFPath, modUnix, hit := cb.videoListHelper.GetSeriesPosterFromCache(seriesInfo.RootDirPath)
+	if hit == false {
+		return
+	}
+
+	if posterFPath == "" {
+		// 明确告诉前端没有海报，不用再单独请求
+		emptyUrl := ""
+		seriesInfo.PosterUrl = &emptyUrl
+		seriesInfo.PosterThumbUrl = &emptyUrl
+		return
+	}
+
+	desUrl, found := findSharePrefixPath(pathUrlMap, seriesInfo.MainRootDirFPath)
+	if found == false {
+		return
+	}
+	posterUrl := path_helper.ChangePhysicalPathToSharePath(posterFPath, seriesInfo.MainRootDirFPath, desUrl)
+	seriesInfo.PosterUrl = &posterUrl
+	posterThumbUrl := path_helper.ChangePhysicalPathToThumbPath(posterFPath, seriesInfo.MainRootDirFPath, desUrl, modUnix)
+	seriesInfo.PosterThumbUrl = &posterThumbUrl
 }
 
 // MoviePoster 获取电影海报
@@ -133,16 +217,17 @@ func (cb *ControllerBase) MoviePoster(c *gin.Context) {
 
 	// 然后还需要将这个全路径信息转换为 静态文件服务器对应的路径返回给前端
 	desUrl, found := findSharePrefixPath(cb.GetPathUrlMap(), movieInfo.MainRootDirFPath)
-	posterFPath := cb.videoListHelper.GetMoviePoster(movieInfo.VideoFPath)
-	if found == false {
-		cb.log.Warningln(fmt.Sprintf("MoviePoster.GetPathUrlMap can not find url for path %s", movieInfo.MainRootDirFPath))
+	posterFPath, modUnix := cb.videoListHelper.GetMoviePoster(movieInfo.VideoFPath)
+	if found == false || posterFPath == "" {
+		cb.log.Warningln(fmt.Sprintf("MoviePoster can not serve poster for path %s", movieInfo.MainRootDirFPath))
 		c.JSON(http.StatusOK, backend2.PosterInfo{})
 		return
 	}
 	posterUrl := path_helper.ChangePhysicalPathToSharePath(posterFPath, movieInfo.MainRootDirFPath, desUrl)
 
 	c.JSON(http.StatusOK, backend2.PosterInfo{
-		Url: posterUrl,
+		Url:      posterUrl,
+		ThumbUrl: path_helper.ChangePhysicalPathToThumbPath(posterFPath, movieInfo.MainRootDirFPath, desUrl, modUnix),
 	})
 }
 
@@ -163,17 +248,84 @@ func (cb *ControllerBase) SeriesPoster(c *gin.Context) {
 
 	// 然后还需要将这个全路径信息转换为 静态文件服务器对应的路径返回给前端
 	desUrl, found := findSharePrefixPath(cb.GetPathUrlMap(), seriesInfo.MainRootDirFPath)
-	posterFPath := cb.videoListHelper.GetSeriesPoster(seriesInfo.RootDirPath)
-	if found == false {
-		cb.log.Warningln(fmt.Sprintf("SeriesPoster.GetPathUrlMap can not find url for path %s", seriesInfo.MainRootDirFPath))
+	posterFPath, modUnix := cb.videoListHelper.GetSeriesPoster(seriesInfo.RootDirPath)
+	if found == false || posterFPath == "" {
+		cb.log.Warningln(fmt.Sprintf("SeriesPoster can not serve poster for path %s", seriesInfo.MainRootDirFPath))
 		c.JSON(http.StatusOK, backend2.PosterInfo{})
 		return
 	}
 	posterUrl := path_helper.ChangePhysicalPathToSharePath(posterFPath, seriesInfo.MainRootDirFPath, desUrl)
 
 	c.JSON(http.StatusOK, backend2.PosterInfo{
-		Url: posterUrl,
+		Url:      posterUrl,
+		ThumbUrl: path_helper.ChangePhysicalPathToThumbPath(posterFPath, seriesInfo.MainRootDirFPath, desUrl, modUnix),
 	})
+}
+
+// PosterThumb 卡片封面用的缩略图：按分享路径反查物理海报，磁盘缓存里有就直接回，没有就现生成
+func (cb *ControllerBase) PosterThumb(c *gin.Context) {
+
+	// /poster_thumb/movie_dir_0/xxx/poster.jpg，第一段是媒体根对应的分享前缀
+	sharePath := strings.TrimPrefix(c.Param("filepath"), "/")
+	slashIndex := strings.Index(sharePath, "/")
+	if slashIndex <= 0 {
+		c.AbortWithStatus(http.StatusNotFound)
+		return
+	}
+	sharePrefix := "/" + sharePath[:slashIndex]
+	relPath := sharePath[slashIndex+1:]
+
+	rootPath, found := findPhysicalRootBySharePrefix(cb.GetPathUrlMap(), sharePrefix)
+	if found == false || isPosterImageExt(filepath.Ext(relPath)) == false {
+		c.AbortWithStatus(http.StatusNotFound)
+		return
+	}
+
+	// 拒绝任何形式的目录穿越，缩略图只能来自媒体根目录内
+	posterFPath := filepath.Join(rootPath, filepath.FromSlash(relPath))
+	cleanRootPath := filepath.Clean(rootPath)
+	if strings.HasPrefix(posterFPath, cleanRootPath+string(os.PathSeparator)) == false {
+		c.AbortWithStatus(http.StatusNotFound)
+		return
+	}
+	if pkg.IsFile(posterFPath) == false {
+		c.AbortWithStatus(http.StatusNotFound)
+		return
+	}
+
+	thumbFPath, err := cb.videoListHelper.GetPosterThumbFPath(posterFPath)
+	if err != nil {
+		cb.log.Warningln("PosterThumb", posterFPath, err)
+		c.AbortWithStatus(http.StatusInternalServerError)
+		return
+	}
+
+	// URL 里的 v 已经绑定原图修改时间，内容不会再变，可以让浏览器长期缓存
+	c.Header("Cache-Control", "public, max-age=31536000, immutable")
+	c.File(thumbFPath)
+}
+
+// findPhysicalRootBySharePrefix 分享前缀反查物理根目录
+func findPhysicalRootBySharePrefix(pathURLMap map[string]string, sharePrefix string) (string, bool) {
+
+	for rootPath, prefix := range pathURLMap {
+		if prefix == sharePrefix {
+			return rootPath, true
+		}
+	}
+
+	return "", false
+}
+
+// isPosterImageExt 只放行海报会用到的图片格式，避免这个接口被当成任意文件读取口
+func isPosterImageExt(ext string) bool {
+
+	switch strings.ToLower(ext) {
+	case ".jpg", ".jpeg", ".png", ".bmp":
+		return true
+	}
+
+	return false
 }
 
 // OneMovieSubs 由一部电影去搜索其当前目录下的对应字幕
@@ -195,19 +347,10 @@ func (cb *ControllerBase) OneMovieSubs(c *gin.Context) {
 	desUrl, found := findSharePrefixPath(cb.GetPathUrlMap(), movieInfo.MainRootDirFPath)
 
 	// 命中缓存就不再扫盘和 ffprobe
-	cacheEntry, hit := cb.videoListHelper.GetMovieSubCache(movieInfo.VideoFPath)
-	if hit == false {
-		var matchedSubs []string
-		matchedSubs, err = sub_helper.SearchMatchedSubFileByOneVideo(cb.log, movieInfo.VideoFPath)
-		if err != nil {
-			cb.log.Errorln("OneMovieSubs.SearchMatchedSubFileByOneVideo", err)
-			return
-		}
-		cacheEntry = video_list_helper.MovieSubCacheEntry{
-			SubFPathList: matchedSubs,
-			EmbeddedSubs: cb.probeEmbeddedSubs(movieInfo.VideoFPath),
-		}
-		cb.videoListHelper.PutMovieSubCache(movieInfo.VideoFPath, cacheEntry)
+	cacheEntry, errC := cb.fillMovieSubCache(movieInfo.VideoFPath)
+	if errC != nil {
+		err = errC
+		return
 	}
 
 	subFPathList := cacheEntry.SubFPathList
@@ -291,9 +434,102 @@ func (cb *ControllerBase) OneSeriesSubs(c *gin.Context) {
 	c.JSON(http.StatusOK, seasonInfo)
 }
 
+// fillMovieSubCache 命中缓存直接返回，未命中时扫盘 + ffprobe 并回填
+func (cb *ControllerBase) fillMovieSubCache(videoFPath string) (video_list_helper.MovieSubCacheEntry, error) {
+
+	cacheEntry, hit := cb.videoListHelper.GetMovieSubCache(videoFPath)
+	if hit == true {
+		return cacheEntry, nil
+	}
+
+	matchedSubs, err := sub_helper.SearchMatchedSubFileByOneVideo(cb.log, videoFPath)
+	if err != nil {
+		cb.log.Errorln("fillMovieSubCache.SearchMatchedSubFileByOneVideo", err)
+		return cacheEntry, err
+	}
+
+	cacheEntry = video_list_helper.MovieSubCacheEntry{
+		SubFPathList: matchedSubs,
+		EmbeddedSubs: cb.probeEmbeddedSubs(videoFPath),
+	}
+	cb.videoListHelper.PutMovieSubCache(videoFPath, cacheEntry)
+
+	return cacheEntry, nil
+}
+
+// WarmUpCardCache 后台补齐海报路径和电影字幕信息缓存，列表接口据此直接下发卡片数据。
+// 已在预热时直接跳过；并发固定 4，避免一次把磁盘和 ffprobe 打满
+func (cb *ControllerBase) WarmUpCardCache() {
+
+	if cb.cardCacheWarmUpRunning.Swap(true) == true {
+		return
+	}
+
+	go func() {
+
+		defer cb.cardCacheWarmUpRunning.Store(false)
+
+		startT := time.Now()
+		outMovieInfos, outSeasonInfo, err := cb.downloader.GetMovieInfoAndSeasonInfoV2()
+		if err != nil {
+			cb.log.Errorln("WarmUpCardCache.GetMovieInfoAndSeasonInfoV2", err)
+			return
+		}
+
+		const maxConcurrent = 4
+		sem := make(chan struct{}, maxConcurrent)
+		wg := sync.WaitGroup{}
+
+		// 顺手清掉超龄的缩略图缓存，媒体下架后旧文件不会一直占着磁盘
+		cb.videoListHelper.PrunePosterThumbs()
+
+		for i := range outMovieInfos {
+			wg.Add(1)
+			go func(movieInfo backend2.MovieInfoV2) {
+				defer wg.Done()
+				sem <- struct{}{}
+				defer func() { <-sem }()
+
+				posterFPath, _ := cb.videoListHelper.GetMoviePoster(movieInfo.VideoFPath)
+				cb.warmUpPosterThumb(posterFPath)
+				if _, errF := cb.fillMovieSubCache(movieInfo.VideoFPath); errF != nil {
+					cb.log.Warningln("WarmUpCardCache.fillMovieSubCache", movieInfo.VideoFPath, errF)
+				}
+			}(outMovieInfos[i])
+		}
+
+		for i := range outSeasonInfo {
+			wg.Add(1)
+			go func(seriesInfo backend2.SeasonInfoV2) {
+				defer wg.Done()
+				sem <- struct{}{}
+				defer func() { <-sem }()
+
+				// 剧集卡片只需要海报，分集字幕明细仍然在打开时按需拉
+				posterFPath, _ := cb.videoListHelper.GetSeriesPoster(seriesInfo.RootDirPath)
+				cb.warmUpPosterThumb(posterFPath)
+			}(outSeasonInfo[i])
+		}
+
+		wg.Wait()
+		cb.log.Infoln("WarmUpCardCache finished, cost:", time.Since(startT).Seconds(), "s")
+	}()
+}
+
+// warmUpPosterThumb 预热时顺带把缩略图生成好，页面首次打开就不用等 ffmpeg
+func (cb *ControllerBase) warmUpPosterThumb(posterFPath string) {
+
+	if posterFPath == "" {
+		return
+	}
+
+	if _, err := cb.videoListHelper.GetPosterThumbFPath(posterFPath); err != nil {
+		cb.log.Warningln("warmUpPosterThumb", posterFPath, err)
+	}
+}
+
 // probeEmbeddedSubs 探测失败时降级为空列表，不影响字幕列表本身
 func (cb *ControllerBase) probeEmbeddedSubs(videoFPath string) []backend2.EmbeddedSubInfo {
-
 	subs, err := ffmpeg_helper.ProbeEmbeddedTextSubs(videoFPath)
 	if err != nil {
 		cb.log.Warningln("probeEmbeddedSubs", videoFPath, err)

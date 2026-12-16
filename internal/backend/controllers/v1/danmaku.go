@@ -25,10 +25,10 @@ import (
 var danmakuQueue = taskqueue.NewKeyed()
 
 type danmakuSiteResult struct {
-	ProviderID string                  `json:"provider_id"`
-	Name       string                  `json:"name"`
+	ProviderID string                   `json:"provider_id"`
+	Name       string                   `json:"name"`
 	Candidate  *danmaku.SearchCandidate `json:"candidate"` // 最佳匹配，nil=无匹配
-	Error      string                  `json:"error,omitempty"`
+	Error      string                   `json:"error,omitempty"`
 }
 
 // SearchDanmaku 向所有已开启站点并发搜索，每站返回一条最佳匹配。
@@ -145,9 +145,9 @@ func (cb *ControllerBase) DownloadDanmaku(c *gin.Context) {
 	defer func() { cb.ErrorProcess(c, "DownloadDanmaku", err) }()
 
 	var req struct {
-		ProviderID   string   `json:"provider_id"`
-		CandidateID  string   `json:"candidate_id"`
-		VideoFPaths  []string `json:"video_f_paths"`
+		ProviderID  string   `json:"provider_id"`
+		CandidateID string   `json:"candidate_id"`
+		VideoFPaths []string `json:"video_f_paths"`
 	}
 	if err = c.ShouldBindJSON(&req); err != nil {
 		return

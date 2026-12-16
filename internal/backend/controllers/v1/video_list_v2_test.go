@@ -3,9 +3,13 @@ package v1
 import (
 	"bytes"
 	"encoding/json"
+	"image"
+	"image/color"
+	"image/jpeg"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -63,6 +67,86 @@ func TestMoviePosterReturnsEmptyPayloadWhenPathMapMisses(t *testing.T) {
 	}
 	if posterInfo.Url != "" {
 		t.Fatalf("expected empty poster url, got %q", posterInfo.Url)
+	}
+}
+
+func TestPosterThumbRejectsPathsOutsideMediaRoots(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	cb := &ControllerBase{
+		log:             logrus.New(),
+		pathUrlMap:      map[string]string{t.TempDir(): "/movie_dir_0"},
+		videoListHelper: video_list_helper.NewVideoListHelperWithCacheFolder(logrus.New(), t.TempDir()),
+	}
+
+	// 目录穿越、媒体根之外的分享前缀、非图片扩展名一律 404
+	for _, relPath := range []string{
+		"/movie_dir_0/../secret.jpg",
+		"/movie_dir_0/../../secret.jpg",
+		"/series_dir_9/poster.jpg",
+		"/movie_dir_0/movie.mkv",
+	} {
+		recorder := httptest.NewRecorder()
+		ctx, _ := gin.CreateTestContext(recorder)
+		ctx.Request = httptest.NewRequest(http.MethodGet, "/poster_thumb"+relPath, nil)
+		ctx.Params = gin.Params{{Key: "filepath", Value: relPath}}
+
+		cb.PosterThumb(ctx)
+
+		if recorder.Code != http.StatusNotFound {
+			t.Fatalf("%s: status code = %d, body = %s", relPath, recorder.Code, recorder.Body.String())
+		}
+	}
+}
+
+func TestPosterThumbShrinksPosterAndCachesResponse(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	if _, err := exec.LookPath("ffmpeg"); err != nil {
+		t.Skip("ffmpeg not installed")
+	}
+
+	rootDir := t.TempDir()
+	img := image.NewRGBA(image.Rect(0, 0, 1200, 1800))
+	for y := 0; y < 1800; y++ {
+		for x := 0; x < 1200; x++ {
+			img.Set(x, y, color.RGBA{R: uint8(x % 256), G: uint8(y % 256), B: 128, A: 255})
+		}
+	}
+	var posterBuf bytes.Buffer
+	if err := jpeg.Encode(&posterBuf, img, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(rootDir, "poster.jpg"), posterBuf.Bytes(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	cb := &ControllerBase{
+		log:             logrus.New(),
+		pathUrlMap:      map[string]string{rootDir: "/movie_dir_0"},
+		videoListHelper: video_list_helper.NewVideoListHelperWithCacheFolder(logrus.New(), t.TempDir()),
+	}
+
+	recorder := httptest.NewRecorder()
+	ctx, _ := gin.CreateTestContext(recorder)
+	ctx.Request = httptest.NewRequest(http.MethodGet, "/poster_thumb/movie_dir_0/poster.jpg", nil)
+	ctx.Params = gin.Params{{Key: "filepath", Value: "/movie_dir_0/poster.jpg"}}
+
+	cb.PosterThumb(ctx)
+
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("status code = %d, body = %s", recorder.Code, recorder.Body.String())
+	}
+	if got := recorder.Header().Get("Cache-Control"); got != "public, max-age=31536000, immutable" {
+		t.Fatalf("unexpected Cache-Control: %q", got)
+	}
+
+	cfg, err := jpeg.DecodeConfig(bytes.NewReader(recorder.Body.Bytes()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Width != 480 {
+		t.Fatalf("thumbnail width = %d, want 480", cfg.Width)
 	}
 }
 

@@ -6,8 +6,26 @@ import (
 	"github.com/comozen/SubHUB/pkg"
 )
 
-// GetMoviePoster 获取电影的海报，如果为空就是没有找到
-func (v *VideoListHelper) GetMoviePoster(movieFPath string) string {
+// GetMoviePoster 获取电影的海报，如果为空就是没有找到。
+// 命中缓存直接返回，未命中才扫盘（最多 18 次 os.Stat）并回填；第二个返回值是原图修改时间
+func (v *VideoListHelper) GetMoviePoster(movieFPath string) (string, int64) {
+
+	if entry, hit := v.posterCache.Get(movieFPath); hit == true {
+		return entry.FPath, entry.ModUnix
+	}
+
+	entry := v.posterCache.Set(movieFPath, v.findMoviePoster(movieFPath))
+	return entry.FPath, entry.ModUnix
+}
+
+// GetMoviePosterFromCache 只读缓存，列表接口用它避免在响应里扫盘
+func (v *VideoListHelper) GetMoviePosterFromCache(movieFPath string) (string, int64, bool) {
+
+	entry, hit := v.posterCache.Get(movieFPath)
+	return entry.FPath, entry.ModUnix, hit
+}
+
+func (v *VideoListHelper) findMoviePoster(movieFPath string) string {
 	/*
 		ext 只考虑 jpg, png, bmp 三种格式
 		参考 TMM 的设置
@@ -57,8 +75,26 @@ func (v *VideoListHelper) GetMoviePoster(movieFPath string) string {
 	return ""
 }
 
-// GetSeriesPoster 获取剧集的海报，如果为空就是没有找到
-func (v *VideoListHelper) GetSeriesPoster(seriesDir string) string {
+// GetSeriesPoster 获取剧集的海报，如果为空就是没有找到。
+// 命中缓存直接返回，未命中才扫盘并回填；第二个返回值是原图修改时间
+func (v *VideoListHelper) GetSeriesPoster(seriesDir string) (string, int64) {
+
+	if entry, hit := v.posterCache.Get(seriesDir); hit == true {
+		return entry.FPath, entry.ModUnix
+	}
+
+	entry := v.posterCache.Set(seriesDir, v.findSeriesPoster(seriesDir))
+	return entry.FPath, entry.ModUnix
+}
+
+// GetSeriesPosterFromCache 只读缓存，列表接口用它避免在响应里扫盘
+func (v *VideoListHelper) GetSeriesPosterFromCache(seriesDir string) (string, int64, bool) {
+
+	entry, hit := v.posterCache.Get(seriesDir)
+	return entry.FPath, entry.ModUnix, hit
+}
+
+func (v *VideoListHelper) findSeriesPoster(seriesDir string) string {
 	/*
 		参考 TMM 的设置
 		连续剧的

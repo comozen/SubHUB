@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/comozen/SubHUB/frontend/dist"
+	"github.com/comozen/SubHUB/internal/backend/middle"
 	"github.com/comozen/SubHUB/pkg/common"
 	"github.com/comozen/SubHUB/pkg/downloader"
 	"github.com/comozen/SubHUB/pkg/local_http_proxy_server"
@@ -82,11 +83,13 @@ func (b *BackEnd) start() {
 		c.Header("content-type", "text/html;charset=utf-8")
 		c.String(http.StatusOK, string(dist.SpaIndexHtml))
 	})
-	engine.StaticFS(dist.SpaFolderJS, dist.Assets(dist.SpaFolderName+dist.SpaFolderJS, dist.SpaJS))
-	engine.StaticFS(dist.SpaFolderCSS, dist.Assets(dist.SpaFolderName+dist.SpaFolderCSS, dist.SpaCSS))
-	engine.StaticFS(dist.SpaFolderFonts, dist.Assets(dist.SpaFolderName+dist.SpaFolderFonts, dist.SpaFonts))
-	engine.StaticFS(dist.SpaFolderIcons, dist.Assets(dist.SpaFolderName+dist.SpaFolderIcons, dist.SpaIcons))
-	engine.StaticFS(dist.SpaFolderImages, dist.Assets(dist.SpaFolderName+dist.SpaFolderImages, dist.SpaImages))
+	// 前端产物：缓存头 + gzip 一起挂，媒体静态路由不经过这里（需要保留 Range）
+	spaAssets := engine.Group("/", middle.StaticAssetCache(), middle.StaticAssetGzip())
+	spaAssets.StaticFS(dist.SpaFolderJS, dist.Assets(dist.SpaFolderName+dist.SpaFolderJS, dist.SpaJS))
+	spaAssets.StaticFS(dist.SpaFolderCSS, dist.Assets(dist.SpaFolderName+dist.SpaFolderCSS, dist.SpaCSS))
+	spaAssets.StaticFS(dist.SpaFolderFonts, dist.Assets(dist.SpaFolderName+dist.SpaFolderFonts, dist.SpaFonts))
+	spaAssets.StaticFS(dist.SpaFolderIcons, dist.Assets(dist.SpaFolderName+dist.SpaFolderIcons, dist.SpaIcons))
+	spaAssets.StaticFS(dist.SpaFolderImages, dist.Assets(dist.SpaFolderName+dist.SpaFolderImages, dist.SpaImages))
 
 	engine.Any("/api", func(c *gin.Context) {
 		c.Redirect(http.StatusMovedPermanently, "/")

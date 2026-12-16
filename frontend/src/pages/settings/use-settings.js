@@ -6,6 +6,7 @@ import { useAppStatusLoading } from 'src/composables/use-app-status-loading';
 import { isRunningInDocker } from 'src/store/systemState';
 import { Dialog } from 'quasar';
 import { settingsState } from 'src/store/settingsState';
+import { runSettingsValidators } from 'pages/settings/settings-validators';
 
 const { startLoading } = useAppStatusLoading();
 
@@ -35,15 +36,37 @@ export const useSettings = () => {
   getSettings();
 };
 
+// 布局层已经预载过配置时直接复用，避免每次进入媒体库页面都重新拉一遍全量配置
+export const ensureSettings = () => {
+  if (settingsState.settings === null) {
+    getSettings();
+  }
+};
+
 export const submitting = ref(false);
 
+/**
+ * 保存全部设置。
+ * @returns {Promise<null|string>} 校验没通过时返回出错字段所在的 tab，全部通过（或已保存）返回 null
+ */
 export const submitAll = async () => {
+  submitting.value = true;
+
+  // 非当前 tab 的面板没有挂载，Quasar 只校验已挂载的控件，这里统一补一遍
+  const invalid = await runSettingsValidators(formModel);
+  if (invalid !== null) {
+    submitting.value = false;
+    SystemMessage.error(`${invalid.label}：${invalid.message}`);
+    return invalid.tab;
+  }
+
   if (isRunningInDocker.value) {
     const isMoviePathStarsWithMedia = formModel.common_settings.movie_paths.every((path) => path.startsWith('/media'));
     const isSeriesPathStarsWithMedia = formModel.common_settings.series_paths.every((path) =>
       path.startsWith('/media')
     );
     if (!isMoviePathStarsWithMedia || !isSeriesPathStarsWithMedia) {
+      submitting.value = false;
       Dialog.create({
         title: '请修改相关配置后继续',
         html: true,
@@ -52,19 +75,20 @@ export const submitAll = async () => {
         persistent: true,
         ok: '确定',
       });
-      return;
+      return null;
     }
   }
-  submitting.value = true;
+
   const [, err] = await SettingApi.update(formModel);
   submitting.value = false;
   if (err !== null) {
     SystemMessage.error(err.message);
-    return;
+    return null;
   }
   settingsState.settings = { ...settingsState.settings, ...deepCopy(formModel) };
   SystemMessage.success('保存成功');
   startLoading();
+  return null;
 };
 
 /**

@@ -1,8 +1,8 @@
 <template>
   <q-card flat class="tv-card">
     <div class="tv-card__cover">
-      <div v-if="!posterInfo?.url" class="tv-card__cover-placeholder"></div>
-      <q-img v-else :src="getUrl(posterInfo.url)" class="tv-card__image" no-spinner style="height: 240px" fit="cover" />
+      <div v-if="!posterUrl" class="tv-card__cover-placeholder"></div>
+      <q-img v-else :src="getUrl(posterUrl)" class="tv-card__image" no-spinner style="height: 240px" fit="cover" />
     </div>
 
     <div class="tv-card__body">
@@ -37,12 +37,12 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import DialogTVDetail from 'pages/library/tvs/DialogTVDetail';
 import BtnUploadMultipleForTv from 'pages/library/tvs/BtnUploadMultipleForTv';
 import BtnDialogSearchSubtitle from 'pages/library/BtnDialogSearchSubtitle';
 import LibraryApi from 'src/api/LibraryApi';
-import { getUrl } from 'pages/library/use-library';
+import { cardCacheWarming, getUrl } from 'pages/library/use-library';
 
 const props = defineProps({
   data: Object,
@@ -51,21 +51,37 @@ const props = defineProps({
 const posterInfo = ref(null);
 const detailInfo = ref(null);
 
+// 卡片滑出视口或页面切走后，还没回来的请求直接取消，不继续占连接
+const posterController = new AbortController();
+const detailController = new AbortController();
+
 const getPosterInfo = async () => {
-  const [res] = await LibraryApi.getTvPoster({
-    name: props.data.name,
-    main_root_dir_f_path: props.data.main_root_dir_f_path,
-    root_dir_path: props.data.root_dir_path,
-  });
+  const [res] = await LibraryApi.getTvPoster(
+    {
+      name: props.data.name,
+      main_root_dir_f_path: props.data.main_root_dir_f_path,
+      root_dir_path: props.data.root_dir_path,
+    },
+    { signal: posterController.signal }
+  );
+  if (posterController.signal.aborted) {
+    return;
+  }
   posterInfo.value = res;
 };
 
 const getDetailInfo = async () => {
-  const [res] = await LibraryApi.getTvDetail({
-    name: props.data.name,
-    main_root_dir_f_path: props.data.main_root_dir_f_path,
-    root_dir_path: props.data.root_dir_path,
-  });
+  const [res] = await LibraryApi.getTvDetail(
+    {
+      name: props.data.name,
+      main_root_dir_f_path: props.data.main_root_dir_f_path,
+      root_dir_path: props.data.root_dir_path,
+    },
+    { signal: detailController.signal }
+  );
+  if (detailController.signal.aborted) {
+    return;
+  }
   detailInfo.value = res;
 };
 
@@ -73,8 +89,31 @@ const getDetailInfo = async () => {
 // 剧集级搜索入口默认落到首集；其他集在剧集详情里逐集搜
 const firstEpisodePath = computed(() => detailInfo.value?.one_video_info?.[0]?.video_f_path ?? '');
 
+// 列表接口已经下发海报地址（空串表示确认没有海报），字段缺失才回退到单卡接口；
+// 卡片封面是小图，优先用缩略图
+const posterUrl = computed(() => {
+  if (props.data.poster_thumb_url !== undefined) {
+    return props.data.poster_thumb_url;
+  }
+  if (props.data.poster_url !== undefined) {
+    return props.data.poster_url;
+  }
+  return posterInfo.value?.thumb_url || posterInfo.value?.url || '';
+});
+
 onMounted(() => {
-  getPosterInfo();
+  // 预热中就等列表重拉，不做逐卡回退；预热已完成却仍缺字段，才回退单卡接口
+  if (cardCacheWarming.value) {
+    return;
+  }
+  if (props.data.poster_url === undefined) {
+    getPosterInfo();
+  }
+});
+
+onBeforeUnmount(() => {
+  posterController.abort();
+  detailController.abort();
 });
 </script>
 

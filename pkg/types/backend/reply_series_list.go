@@ -26,4 +26,7 @@ type SeasonInfoV2 struct {
 	Name             string `json:"name"`
 	MainRootDirFPath string `json:"main_root_dir_f_path"` // x:\连续剧
 	RootDirPath      string `json:"root_dir_path"`        // x:\连续剧\绝命毒师
+	// 列表接口只读缓存下发，缓存未命中时不下发，前端据此回退到单卡接口
+	PosterUrl      *string `json:"poster_url,omitempty"`       // 空串表示确认没有海报
+	PosterThumbUrl *string `json:"poster_thumb_url,omitempty"` // 卡片封面用的缩略图
 }

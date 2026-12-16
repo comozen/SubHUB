@@ -33,7 +33,6 @@
     "util": "^0.12.4",
     "vue": "^3.2.22",
     "vue-router": "^4.0.0",
-    "vue3-eventbus": "^2.0.0",
     "vuex": "^4.0.2"
   },
   "devDependencies": {

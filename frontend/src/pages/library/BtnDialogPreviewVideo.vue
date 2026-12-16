@@ -134,6 +134,7 @@ import { getUrl } from 'pages/library/use-library';
 import { decodeSubtitle, parseSubtitle, subTimeToSeconds, isDanmakuSub } from 'src/utils/subtitle';
 import { parseDanmakuAss } from 'src/utils/danmaku';
 import { fileNameFromUrl, getMediaTitle } from 'src/utils/common';
+import { windowEndIndex, windowStartIndex } from 'src/utils/time-window';
 import DanmakuOverlay from 'pages/library/DanmakuOverlay.vue';
 
 // movi-player 默认构建把 FFmpeg WASM 内嵌在 JS 里（约 12MB），所以只在打开预览时才加载
@@ -167,7 +168,17 @@ const playError = ref('');
 const playUrl = ref('');
 const playerReady = ref(false);
 const subLoadError = ref('');
-const cues = ref([]);
+// 字幕按开始时间排序并建索引，timeupdate 只扫当前窗口，不再全量 filter
+let cues = [];
+let cueStarts = [];
+let cueMaxDuration = 0;
+
+const setCues = (list) => {
+  cues = [...list].sort((a, b) => a.start - b.start);
+  cueStarts = cues.map((cue) => cue.start);
+  cueMaxDuration = cues.reduce((max, cue) => Math.max(max, cue.end - cue.start), 0);
+};
+
 const activeTexts = ref([]);
 // 弹幕走独立滚动渲染层（保留 \move/\pos），对白字幕走文本 overlay
 const isDanmaku = ref(false);
@@ -214,10 +225,18 @@ const selectedSubName = computed(() => {
 });
 
 const applyActiveTexts = (time) => {
-  activeTexts.value = cues.value
-    .filter((cue) => cue.start <= time && time < cue.end)
-    .map((cue) => cue.text)
-    .filter((text) => text !== '');
+  const texts = [];
+  const from = windowStartIndex(cueStarts, time - cueMaxDuration);
+  const to = windowEndIndex(cueStarts, time);
+
+  for (let i = from; i < to; i += 1) {
+    const cue = cues[i];
+    if (time < cue.end && cue.text !== '') {
+      texts.push(cue.text);
+    }
+  }
+
+  activeTexts.value = texts;
 };
 
 const updateActiveTexts = () => {
@@ -250,7 +269,7 @@ const loadSubtitle = async (url) => {
   danmakuParsed.value = null;
 
   if (!url) {
-    cues.value = [];
+    setCues([]);
     return;
   }
 
@@ -270,21 +289,23 @@ const loadSubtitle = async (url) => {
         isDanmaku.value = true;
         danmakuParsed.value = parsed;
       }
-      cues.value = [];
+      setCues([]);
       return;
     }
 
-    cues.value = parseSubtitle(text, name).map((cue) => ({
-      start: subTimeToSeconds(cue.start),
-      end: subTimeToSeconds(cue.end),
-      text: cue.text,
-    }));
+    setCues(
+      parseSubtitle(text, name).map((cue) => ({
+        start: subTimeToSeconds(cue.start),
+        end: subTimeToSeconds(cue.end),
+        text: cue.text,
+      }))
+    );
 
-    if (cues.value.length === 0) {
+    if (cues.length === 0) {
       subLoadError.value = '没有解析到字幕内容';
     }
   } catch (e) {
-    cues.value = [];
+    setCues([]);
     subLoadError.value = `字幕加载失败：${e.message}`;
   }
 

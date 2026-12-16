@@ -1,53 +1,45 @@
 <template>
   <q-page class="page-shell tv-index">
-    <div v-if="tvs.length" class="tv-index__grid">
+    <div v-if="filteredTvs.length" class="tv-index__grid">
       <q-intersection v-for="item in filteredTvs" :key="item.root_dir_path" class="tv-index__grid-item" once>
         <list-item-t-v :data="item" />
       </q-intersection>
     </div>
 
-    <div v-else class="q-my-md text-grey">
-      <div>当前没有可用视频，点击“更新媒体库”可以重新扫描目录。</div>
-      <btn-dialog-library-refresh class="q-mt-md" />
-    </div>
+    <library-empty-state
+      v-else-if="tvs.length"
+      kind="tv"
+      mode="search"
+      :keyword="pageSearchState.tvs ?? ''"
+      @clear="clearSearch"
+    />
+
+    <library-empty-state v-else-if="libraryListLoading === false" kind="tv" />
   </q-page>
 </template>
 
 <script setup>
-import { useLibrary } from 'pages/library/use-library';
-import { computed, reactive } from 'vue';
+import { useLibrary, libraryListLoading } from 'pages/library/use-library';
+import { computed } from 'vue';
 import ListItemTV from 'pages/library/tvs/ListItemTV';
-import BtnDialogLibraryRefresh from 'pages/library/BtnLibraryRefresh';
+import LibraryEmptyState from 'pages/library/LibraryEmptyState';
 import { pageSearchState } from 'src/store/pageSearchState';
-import { hasNonDanmakuSub } from 'src/utils/subtitle';
-
-const filterForm = reactive({
-  hasSubtitle: null,
-});
 
 const { tvs } = useLibrary();
 
+// 搜索用的小写名在列表拉取时已经算好，这里只做过滤
 const filteredTvs = computed(() => {
-  let res = tvs.value;
-
-  const getSubtitleCount = (item) => item.one_video_info.filter((e) => hasNonDanmakuSub(e.sub_f_path_list)).length;
-
-  if (filterForm.hasSubtitle === 1) {
-    res = res.filter((item) => getSubtitleCount(item) === 0);
+  const keyword = (pageSearchState.tvs ?? '').toLowerCase();
+  if (keyword === '') {
+    return tvs.value;
   }
-  if (filterForm.hasSubtitle === 2) {
-    res = res.filter((item) => getSubtitleCount(item) > 0 && getSubtitleCount(item) < item.one_video_info.length);
-  }
-  if (filterForm.hasSubtitle === 3) {
-    res = res.filter((item) => getSubtitleCount(item) === item.one_video_info.length);
-  }
-
-  if (pageSearchState.tvs !== '') {
-    res = res.filter((item) => item.name.toLowerCase().includes(pageSearchState.tvs.toLowerCase()));
-  }
-
-  return res;
+  return tvs.value.filter((item) => item.searchKey.includes(keyword));
 });
+
+// 搜索无匹配时一键清空，顶栏搜索框会跟着同步
+const clearSearch = () => {
+  pageSearchState.tvs = '';
+};
 </script>
 
 <style lang="scss">

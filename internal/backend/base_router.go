@@ -58,6 +58,11 @@ func InitRouter(
 		cbV1.SetPathUrlMapItem(path, nowUrl)
 		mediaRoutes.StaticFS(nowUrl, noDirListingFS{http.Dir(path)})
 	}
+	// 卡片封面用的海报缩略图，签名规则和媒体文件一致
+	mediaRoutes.GET("/poster_thumb/*filepath", cbV1.PosterThumb)
+
+	// 路径映射就绪后后台补齐海报和电影字幕信息缓存，列表接口随后就能直接下发卡片数据
+	cbV1.WarmUpCardCache()
 
 	// --------------------------------------------------
 	// 基础的路由

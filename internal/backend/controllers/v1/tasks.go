@@ -19,7 +19,13 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// ListTasks 任务列表，按 id 倒序分页；before_id 取更早的一页，kind 可过滤任务类型
+// escapeLikeKeyword 转义 LIKE 通配符，避免用户输入的 % 和 _ 被当成通配符
+func escapeLikeKeyword(keyword string) string {
+	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(keyword)
+}
+
+// ListTasks 任务列表，按 id 倒序分页；before_id 取更早的一页，kind 可过滤任务类型，
+// keyword 按视频名模糊搜索（不受当前分页窗口限制，能命中更早的任务）
 func (cb *ControllerBase) ListTasks(c *gin.Context) {
 
 	var err error
@@ -57,6 +63,16 @@ func (cb *ControllerBase) ListTasks(c *gin.Context) {
 		return
 	}
 
+	if keyword := strings.TrimSpace(c.Query("keyword")); keyword != "" {
+		query = query.Where("video_name LIKE ? ESCAPE '\\'", "%"+escapeLikeKeyword(keyword)+"%")
+	}
+
+	// 轮询用：只要还在跑的任务，并且只回进度相关字段，前端按 id 就地更新
+	light := c.Query("light") == "1"
+	if light {
+		query = query.Where("status IN ?", []string{models.TaskStatusPending, models.TaskStatusRunning})
+	}
+
 	var records []models.TaskRecord
 	err = query.Order("id desc").Limit(limit + 1).Find(&records).Error
 	if err != nil {
@@ -78,6 +94,23 @@ func (cb *ControllerBase) ListTasks(c *gin.Context) {
 		if record.SubFPath != "" {
 			subName = filepath.Base(record.SubFPath)
 		}
+
+		if light {
+			// 轻量记录不带海报和文案字段，前端只取进度相关的几个键去更新已有记录
+			out = append(out, backend2.ReplyTaskRecord{
+				ID:            record.ID,
+				Kind:          kind,
+				Status:        record.Status,
+				Stage:         record.Stage,
+				TotalCues:     record.TotalCues,
+				DoneCues:      record.DoneCues,
+				BatchSize:     record.BatchSize,
+				ErrorMessage:  record.ErrorMessage,
+				ResultMessage: record.ResultMessage,
+			})
+			continue
+		}
+		posterUrl, posterThumbUrl := cb.getRecordPosterUrl(record.VideoFPath)
 		out = append(out, backend2.ReplyTaskRecord{
 			ID:               record.ID,
 			Kind:             kind,
@@ -86,7 +119,8 @@ func (cb *ControllerBase) ListTasks(c *gin.Context) {
 			SubFPath:         record.SubFPath,
 			SubName:          subName,
 			SourceSite:       record.SourceSite,
-			PosterUrl:        cb.getRecordPosterUrl(record.VideoFPath),
+			PosterUrl:        posterUrl,
+			PosterThumbUrl:   posterThumbUrl,
 			SourceLang:       record.SourceLang,
 			TargetLang:       record.TargetLang,
 			Model:            record.ModelName,
@@ -294,14 +328,16 @@ func (cb *ControllerBase) ensureSourceSub(recordID uint, videoFPath string, stre
 	cb.log.Infoln("ensureSourceSub done", recordID)
 }
 
-// getRecordPosterUrl 按视频路径所属的媒体库根目录找封面，电影取视频所在目录，剧集取剧集根目录
-func (cb *ControllerBase) getRecordPosterUrl(videoFPath string) string {
+// getRecordPosterUrl 按视频路径所属的媒体库根目录找封面，电影取视频所在目录，剧集取剧集根目录；
+// 返回原图和缩略图的分享地址
+func (cb *ControllerBase) getRecordPosterUrl(videoFPath string) (string, string) {
 
 	commonSettings := settings.Get().CommonSettings
 
 	for _, moviePath := range commonSettings.MoviePaths {
 		if strings.HasPrefix(videoFPath, moviePath) {
-			return cb.posterUrl(cb.videoListHelper.GetMoviePoster(videoFPath), moviePath)
+			posterFPath, modUnix := cb.videoListHelper.GetMoviePoster(videoFPath)
+			return cb.posterUrls(posterFPath, modUnix, moviePath)
 		}
 	}
 
@@ -312,27 +348,30 @@ func (cb *ControllerBase) getRecordPosterUrl(videoFPath string) string {
 		rel := strings.TrimPrefix(strings.TrimPrefix(videoFPath, seriesPath), string(filepath.Separator))
 		parts := strings.Split(rel, string(filepath.Separator))
 		if len(parts) == 0 || parts[0] == "" {
-			return ""
+			return "", ""
 		}
 		seriesDir := filepath.Join(seriesPath, parts[0])
-		return cb.posterUrl(cb.videoListHelper.GetSeriesPoster(seriesDir), seriesPath)
+		posterFPath, modUnix := cb.videoListHelper.GetSeriesPoster(seriesDir)
+		return cb.posterUrls(posterFPath, modUnix, seriesPath)
 	}
 
-	return ""
+	return "", ""
 }
 
-func (cb *ControllerBase) posterUrl(posterFPath, rootPath string) string {
+// posterUrls 原图和缩略图的分享地址，海报不存在时都为空
+func (cb *ControllerBase) posterUrls(posterFPath string, modUnix int64, rootPath string) (string, string) {
 
 	if posterFPath == "" {
-		return ""
+		return "", ""
 	}
 
 	desUrl, found := findSharePrefixPath(cb.GetPathUrlMap(), rootPath)
 	if found == false {
-		return ""
+		return "", ""
 	}
 
-	return path_helper.ChangePhysicalPathToSharePath(posterFPath, rootPath, desUrl)
+	return path_helper.ChangePhysicalPathToSharePath(posterFPath, rootPath, desUrl),
+		path_helper.ChangePhysicalPathToThumbPath(posterFPath, rootPath, desUrl, modUnix)
 }
 
 // preparingCompare 避免前端轮询期间重复起导出任务

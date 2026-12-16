@@ -1,6 +1,7 @@
 package path_helper
 
 import (
+	"fmt"
 	"path/filepath"
 	"strings"
 
@@ -61,6 +62,15 @@ func ChangePhysicalPathToSharePath(physicalFullPath, pathUrlMapKey, sharePrefixP
 			return ""
 		}
 	*/
+}
+
+// ChangePhysicalPathToThumbPath 缩略图的分享地址：/poster_thumb + 分享路径，签名同样绑定路径。
+// v 带上原图修改时间，原图替换后前端会拿到新地址，浏览器不会继续用旧缓存
+func ChangePhysicalPathToThumbPath(physicalFullPath, pathUrlMapKey, sharePrefixPath string, modUnix int64) string {
+
+	dirName := strings.ReplaceAll(physicalFullPath, pathUrlMapKey, "")
+	outPath := "/poster_thumb" + filepath.ToSlash(filepath.Join(sharePrefixPath, dirName))
+	return fmt.Sprintf("%s&v=%d", mediaurl.SignedURL(outPath), modUnix)
 }
 
 const (

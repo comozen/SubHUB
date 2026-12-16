@@ -1,6 +1,7 @@
 package video_list_helper
 
 import (
+	"path/filepath"
 	"sync"
 
 	"github.com/comozen/SubHUB/pkg/search"
@@ -14,22 +15,28 @@ import (
 )
 
 type VideoListHelper struct {
-	log          *logrus.Logger // 日志实例
-	subInfoCache *SubInfoCache  // 字幕信息落盘缓存
+	log              *logrus.Logger    // 日志实例
+	subInfoCache     *SubInfoCache     // 字幕信息落盘缓存
+	posterCache      *PosterCache      // 海报路径内存缓存
+	posterThumbCache *PosterThumbCache // 海报缩略图落盘缓存
 }
 
 func NewVideoListHelper(log *logrus.Logger) *VideoListHelper {
 	return &VideoListHelper{
-		log:          log,
-		subInfoCache: NewSubInfoCache(log),
+		log:              log,
+		subInfoCache:     NewSubInfoCache(log),
+		posterCache:      NewPosterCache(),
+		posterThumbCache: NewPosterThumbCache(log),
 	}
 }
 
 // NewVideoListHelperWithCacheFolder 指定字幕信息缓存目录，测试用
 func NewVideoListHelperWithCacheFolder(log *logrus.Logger, cacheFolder string) *VideoListHelper {
 	return &VideoListHelper{
-		log:          log,
-		subInfoCache: newSubInfoCacheAt(log, cacheFolder),
+		log:              log,
+		subInfoCache:     newSubInfoCacheAt(log, cacheFolder),
+		posterCache:      NewPosterCache(),
+		posterThumbCache: newPosterThumbCacheAt(log, filepath.Join(cacheFolder, posterThumbFolderName)),
 	}
 }
 
@@ -110,6 +117,21 @@ func (v *VideoListHelper) PutSeriesSubCache(rootDirPath string, seasonInfo *back
 // ClearSubInfoCache 手动刷新媒体库时调用，下次打开媒体库重新扫盘和 ffprobe
 func (v *VideoListHelper) ClearSubInfoCache() {
 	v.subInfoCache.Clear()
+}
+
+// ClearPosterCache 刷新媒体库时调用，海报文件可能已经变化
+func (v *VideoListHelper) ClearPosterCache() {
+	v.posterCache.Clear()
+}
+
+// GetPosterThumbFPath 返回海报缩略图的物理路径，缓存里没有就现生成
+func (v *VideoListHelper) GetPosterThumbFPath(posterFPath string) (string, error) {
+	return v.posterThumbCache.ThumbFPath(posterFPath)
+}
+
+// PrunePosterThumbs 清掉超龄的缩略图缓存文件
+func (v *VideoListHelper) PrunePosterThumbs() {
+	v.posterThumbCache.Prune()
 }
 
 // DeleteMovieSubCache 视频从媒体库消失时清掉它的缓存条目

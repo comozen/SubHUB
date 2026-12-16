@@ -14,6 +14,18 @@ type MovieInfoV2 struct {
 	Name             string `json:"name"`
 	MainRootDirFPath string `json:"main_root_dir_f_path"` // x:\电影
 	VideoFPath       string `json:"video_f_path"`         // x:\电影\壮志凌云\壮志凌云.mp4
+	// 列表接口只读缓存下发，缓存未命中时这两个字段不下发，前端据此回退到单卡接口
+	PosterUrl      *string       `json:"poster_url,omitempty"`       // 空串表示确认没有海报
+	PosterThumbUrl *string       `json:"poster_thumb_url,omitempty"` // 卡片封面用的缩略图
+	SubFlags       *CardSubFlags `json:"sub_flags,omitempty"`
+}
+
+// CardSubFlags 卡片胶囊和字幕筛选用的字幕状态，判定口径与 MovieSubsInfo 一致
+type CardSubFlags struct {
+	HasExternalChinese bool `json:"has_external_chinese"`
+	HasEmbeddedChinese bool `json:"has_embedded_chinese"`
+	HasDanmaku         bool `json:"has_danmaku"`
+	HasExternalSub     bool `json:"has_external_sub"` // 存在非弹幕的外挂字幕
 }
 
 type MovieSubsInfo struct {

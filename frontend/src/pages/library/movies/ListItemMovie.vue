@@ -1,10 +1,10 @@
 <template>
   <q-card flat class="movie-card">
     <div class="movie-card__cover">
-      <div v-if="!posterInfo?.url" :style="{ height: coverHeight }" class="movie-card__cover-placeholder"></div>
+      <div v-if="!posterUrl" :style="{ height: coverHeight }" class="movie-card__cover-placeholder"></div>
       <q-img
         v-else
-        :src="getUrl(posterInfo.url)"
+        :src="getUrl(posterUrl)"
         class="movie-card__image"
         no-spinner
         :style="{ height: coverHeight }"
@@ -76,9 +76,9 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import LibraryApi from 'src/api/LibraryApi';
-import { getUrl, libraryListVersion, subtitleUploadList } from 'pages/library/use-library';
+import { cardCacheWarming, getUrl, libraryListVersion, subtitleUploadList } from 'pages/library/use-library';
 import BtnUploadSubtitle from 'pages/library/BtnUploadSubtitle';
 import BtnDialogPreviewVideo from 'pages/library/BtnDialogPreviewVideo';
 import BtnDialogSearchSubtitle from 'pages/library/BtnDialogSearchSubtitle';
@@ -97,21 +97,37 @@ const props = defineProps({
 const posterInfo = ref(null);
 const detialInfo = ref(null);
 
+// 卡片滑出视口或页面切走后，还没回来的请求直接取消，不继续占连接
+const posterController = new AbortController();
+const detailController = new AbortController();
+
 const getPosterInfo = async () => {
-  const [res] = await LibraryApi.getMoviePoster({
-    name: props.data.name,
-    main_root_dir_f_path: props.data.main_root_dir_f_path,
-    video_f_path: props.data.video_f_path,
-  });
+  const [res] = await LibraryApi.getMoviePoster(
+    {
+      name: props.data.name,
+      main_root_dir_f_path: props.data.main_root_dir_f_path,
+      video_f_path: props.data.video_f_path,
+    },
+    { signal: posterController.signal }
+  );
+  if (posterController.signal.aborted) {
+    return;
+  }
   posterInfo.value = res;
 };
 
 const getDetailInfo = async () => {
-  const [res] = await LibraryApi.getMovieDetail({
-    name: props.data.name,
-    main_root_dir_f_path: props.data.main_root_dir_f_path,
-    video_f_path: props.data.video_f_path,
-  });
+  const [res] = await LibraryApi.getMovieDetail(
+    {
+      name: props.data.name,
+      main_root_dir_f_path: props.data.main_root_dir_f_path,
+      video_f_path: props.data.video_f_path,
+    },
+    { signal: detailController.signal }
+  );
+  if (detailController.signal.aborted) {
+    return;
+  }
   detialInfo.value = res;
 };
 
@@ -121,16 +137,33 @@ const openPreview = async (show) => {
   show(true);
 };
 
+// 列表接口已经下发海报地址（空串表示确认没有海报），字段缺失才回退到单卡接口；
+// 卡片封面是小图，优先用缩略图
+const posterUrl = computed(() => {
+  if (props.data.poster_thumb_url !== undefined) {
+    return props.data.poster_thumb_url;
+  }
+  if (props.data.poster_url !== undefined) {
+    return props.data.poster_url;
+  }
+  return posterInfo.value?.thumb_url || posterInfo.value?.url || '';
+});
+
+// 明细拉回来后以明细为准（删除或上传后立即反映），否则用列表下发的字幕标记
+const cardFlags = computed(() => detialInfo.value ?? props.data.sub_flags ?? {});
+
 const embeddedSubs = computed(() => detialInfo.value?.embedded_subs ?? []);
-const capsules = computed(() => subtitleCapsules(detialInfo.value ?? {}));
-const canOpenSubList = computed(() => hasAnySubtitleFlag(detialInfo.value ?? {}) || embeddedSubs.value.length > 0);
+const capsules = computed(() => subtitleCapsules(cardFlags.value));
+const canOpenSubList = computed(() => hasAnySubtitleFlag(cardFlags.value) || embeddedSubs.value.length > 0);
 
 const showSubList = ref(false);
 
-const openSubList = () => {
+const openSubList = async () => {
   if (!canOpenSubList.value) {
     return;
   }
+  // 列表标记只够判断有没有字幕，字幕明细在打开时才拉
+  await getDetailInfo();
   showSubList.value = true;
 };
 
@@ -150,9 +183,19 @@ const openEmbeddedPreview = (sub) => {
   });
 };
 
-// 卡片胶囊依赖明细，保留预拉；主列表重新拉取（如更新媒体库完成）后失效重拉
+// 主列表重新拉取（如更新媒体库完成）后旧的明细作废；有列表标记时不用再逐卡请求
 watch(libraryListVersion, () => {
-  getDetailInfo();
+  detialInfo.value = null;
+  if (cardCacheWarming.value) {
+    return;
+  }
+  // 预热结束后的最后一次重拉里仍然缺字段的卡片，在这里补回退请求
+  if (props.data.poster_url === undefined) {
+    getPosterInfo();
+  }
+  if (props.data.sub_flags === undefined) {
+    getDetailInfo();
+  }
 });
 
 watch(subtitleUploadList, (val, oldVal) => {
@@ -168,8 +211,21 @@ watch(subtitleUploadList, (val, oldVal) => {
 });
 
 onMounted(() => {
-  getPosterInfo();
-  getDetailInfo();
+  // 预热中就等列表重拉，不做逐卡回退；预热已完成却仍缺字段，才回退单卡接口
+  if (cardCacheWarming.value) {
+    return;
+  }
+  if (props.data.poster_url === undefined) {
+    getPosterInfo();
+  }
+  if (props.data.sub_flags === undefined) {
+    getDetailInfo();
+  }
+});
+
+onBeforeUnmount(() => {
+  posterController.abort();
+  detailController.abort();
 });
 </script>
 
