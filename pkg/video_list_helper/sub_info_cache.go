@@ -178,6 +178,32 @@ func (c *SubInfoCache) UpdateVideoSubFPaths(videoFPath string, subFPathList []st
 	}
 }
 
+// DeleteMovie 删除单个视频的缓存条目；媒体目录里的视频消失时调用
+func (c *SubInfoCache) DeleteMovie(videoFPath string) {
+
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	if _, found := c.movies[videoFPath]; found == false {
+		return
+	}
+	delete(c.movies, videoFPath)
+	c.markDirtyLocked()
+}
+
+// DeleteSeries 删除整部剧集的缓存条目；剧集根目录消失时调用
+func (c *SubInfoCache) DeleteSeries(rootDirPath string) {
+
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	if _, found := c.series[rootDirPath]; found == false {
+		return
+	}
+	delete(c.series, rootDirPath)
+	c.markDirtyLocked()
+}
+
 func (c *SubInfoCache) Clear() {
 
 	c.mu.Lock()

@@ -7,7 +7,8 @@
     dense
     class="csf-icon-btn"
     v-bind="$attrs"
-    @click="visible = true"
+    :loading="opening"
+    @click="open"
     title="搜索"
   />
 
@@ -46,7 +47,7 @@ import SearchPanelManual from 'pages/library/SearchPanelManual.vue';
 import DanmakuSearchPanel from 'pages/library/DanmakuSearchPanel.vue';
 import DanmakuEpisodePicker from 'pages/library/DanmakuEpisodePicker.vue';
 
-defineProps({
+const props = defineProps({
   path: String,
   isMovie: {
     type: Boolean,
@@ -56,9 +57,25 @@ defineProps({
     type: Array,
     default: () => [],
   },
+  // 打开搜索面板前拉取最新剧集明细（剧集卡片不预拉明细）
+  beforeOpen: Function,
 });
 
 const visible = ref(false);
+const opening = ref(false);
+
+const open = async () => {
+  if (opening.value) {
+    return;
+  }
+  opening.value = true;
+  try {
+    await props.beforeOpen?.();
+  } finally {
+    opening.value = false;
+  }
+  visible.value = true;
+};
 
 const pickerVisible = ref(false);
 const pickerTitle = ref('选择剧集');
@@ -111,5 +128,32 @@ const openPicker = ({ providerId, candidate, siteName }) => {
 
 .sub-search__body {
   padding: var(--csf-space-4) var(--csf-space-5) var(--csf-space-5);
+}
+
+/* 窄屏 / 触屏平板：居中弹窗改成底部浮层，左右贴边、顶部露出页面。
+   卡片用 fixed 贴底，绕开 Quasar .q-dialog__inner 的居中 flex 布局 */
+@media (max-width: 599px), (pointer: coarse) and (max-width: 899px) {
+  .q-dialog__inner > .sub-search {
+    position: fixed;
+    inset: auto 0 0;
+    display: flex;
+    flex-direction: column;
+    width: 100vw;
+    max-width: 100vw;
+    /* 顶部留出约 56px 页面，长内容在浮层内滚动 */
+    max-height: calc(100vh - 56px);
+    max-height: calc(100dvh - 56px);
+    border-bottom: 0;
+    border-radius: var(--csf-radius-lg) var(--csf-radius-lg) 0 0;
+    overflow: hidden;
+  }
+
+  /* 头部固定在浮层顶部，只有正文滚动；底部让出安全区 */
+  .sub-search__body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding-bottom: calc(var(--csf-space-5) + env(safe-area-inset-bottom));
+  }
 }
 </style>

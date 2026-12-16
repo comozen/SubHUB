@@ -1,7 +1,7 @@
 <template>
   <q-page class="page-shell movie-index">
     <div class="page-toolbar">
-      <div class="page-toolbar__group">
+      <div class="page-toolbar__group page-toolbar__group--even">
         <btn-dialog-library-refresh />
         <btn-dialog-media-server-subtitle-refresh />
       </div>
@@ -76,6 +76,10 @@ const filteredMovies = computed(() => {
 }
 
 @media (max-width: 599px) {
+  .movie-index__search {
+    width: 100%;
+  }
+
   .movie-index__grid {
     grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
     gap: 10px;

@@ -18,7 +18,7 @@
     @before-show="handleBeforeShow"
     @hide="stopPlayback"
   >
-    <q-card class="preview-dialog" style="max-width: min(94vw, 1280px)">
+    <q-card class="preview-dialog">
       <q-card-section class="preview-dialog__header">
         <div class="preview-dialog__title" :title="fileName">{{ displayTitle }}</div>
 
@@ -673,5 +673,75 @@ const handleBeforeShow = () => {
   gap: var(--csf-space-2);
   padding: var(--csf-space-8) 0;
   text-align: center;
+}
+
+/* 手机 / 触屏平板：跟随搜索浮层的底部浮层形态，视频铺满卡片宽度。
+   卡片用 fixed 贴底，绕开 Quasar .q-dialog__inner 的居中 flex 布局 */
+@media (max-width: 599px), (pointer: coarse) and (max-width: 899px) {
+  .q-dialog__inner > .preview-dialog {
+    position: fixed;
+    inset: auto 0 0;
+    width: 100vw;
+    max-width: 100vw;
+    border-bottom: 0;
+    border-radius: var(--csf-radius-lg) var(--csf-radius-lg) 0 0;
+    overflow: hidden;
+  }
+
+  /* 头部拆两行：标题 + 关闭在首行，字幕与字号控件独占第二行 */
+  .preview-dialog__header {
+    flex-wrap: wrap;
+    row-gap: var(--csf-space-2);
+    padding: var(--csf-space-3) var(--csf-space-4);
+  }
+
+  .preview-dialog__title {
+    order: 1;
+    /* 长标题按剩余宽度收缩，关闭按钮留在同一行 */
+    flex: 1 1 0;
+  }
+
+  .preview-dialog__header > .q-btn {
+    order: 2;
+  }
+
+  .preview-dialog__sub {
+    order: 3;
+    flex: 1 1 100%;
+    margin-left: 0;
+  }
+
+  /* 第二行宽度富余，字幕名尽量展开，空间不够再省略 */
+  .preview-dialog__sub-picker-wrap {
+    flex: 1 1 0;
+  }
+
+  .preview-dialog__sub-picker {
+    width: 100%;
+  }
+
+  .preview-dialog__sub-picker-label {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+
+  .preview-dialog__sub-picker-name {
+    max-width: none;
+  }
+
+  .preview-dialog__body {
+    padding: 0 0 env(safe-area-inset-bottom);
+  }
+
+  /* 舞台满宽（16:9）；低视口（横屏）按可用高度收窄，视频两侧自然落在播放器黑底上 */
+  .preview-dialog__stage {
+    width: 100%;
+    max-height: calc(100dvh - 200px);
+    border-radius: 0;
+  }
+
+  .preview-dialog__error {
+    padding: var(--csf-space-8) var(--csf-space-4);
+  }
 }
 </style>

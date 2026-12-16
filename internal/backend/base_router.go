@@ -102,6 +102,9 @@ func InitRouter(
 		GroupV1.POST("/video/list/one_movie_subs", cbV1.OneMovieSubs)
 		GroupV1.POST("/video/list/one_series_subs", cbV1.OneSeriesSubs)
 
+		GroupV1.GET("/library/watch/status", cbV1.LibraryWatchStatus)
+		GroupV1.POST("/library/watch/toggle", cbV1.ToggleLibraryWatch)
+
 		GroupV1.POST("/subtitles/refresh_media_server_sub_list", cbV1.RefreshMediaServerSubList)
 		GroupV1.POST("/subtitles/translate_embedded", cbV1.TranslateEmbeddedSub)
 		GroupV1.GET("/tasks", cbV1.ListTasks)
@@ -130,6 +133,9 @@ func InitRouter(
 		GroupAPIV1.POST("/add-job", cbV1.AddEventHandler)
 		GroupAPIV1.GET("/job-status", cbV1.GetJobStatusHandler)
 	}
+
+	// 媒体目录监控：本地盘生效，网络挂载自动跳过（日志里会注明原因）
+	cbV1.StartLibraryWatch()
 
 	return cbBase, cbV1
 }

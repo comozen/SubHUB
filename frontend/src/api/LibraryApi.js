@@ -7,6 +7,10 @@ class LibraryApi extends BaseApi {
 
   getList = () => this.http('/v1/video/list/video_main_list');
 
+  getWatchStatus = () => this.http('/v1/library/watch/status');
+
+  toggleWatch = (enabled) => this.http('/v1/library/watch/toggle', { enabled }, 'POST');
+
   getMoviePoster = (data) => this.http(`/v1/video/list/movie_poster`, data, 'POST');
 
   getTvPoster = (data) => this.http(`/v1/video/list/series_poster`, data, 'POST');

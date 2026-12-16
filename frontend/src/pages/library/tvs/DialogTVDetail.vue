@@ -14,87 +14,98 @@
     <q-card class="csf-drawer">
       <q-card-section class="csf-overlay__header">
         <div class="csf-overlay__heading">
-          <div class="csf-overlay__title">{{ data.name }}</div>
-          <div class="csf-overlay__hint">共 {{ totalEpisodeCount }} 集</div>
+          <div class="csf-overlay__title">{{ data?.name }}</div>
+          <div class="csf-overlay__hint">{{ loading ? '加载中…' : `共 ${totalEpisodeCount} 集` }}</div>
         </div>
         <q-btn icon="close" flat round dense class="csf-icon-btn--md" v-close-popup title="关闭" />
       </q-card-section>
 
-      <q-tabs
-        v-model="tab"
-        dense
-        active-color="primary"
-        indicator-color="primary"
-        align="justify"
-        narrow-indicator
-        class="tv-detail__tabs"
-      >
-        <q-tab v-for="item in categoryVideos" :key="item.season" :name="item.season" :label="`第 ${item.season} 季`" />
-      </q-tabs>
-
-      <q-separator />
-
-      <div class="tv-detail__toolbar">
-        <q-space />
-
-        <btn-upload-multiple-for-tv :items="currentTabEpisodes" />
+      <div v-if="loading" class="tv-detail__loading">
+        <q-spinner color="primary" size="40px" />
       </div>
 
-      <q-separator />
-
-      <q-tab-panels v-model="tab" animated class="tv-detail__panels">
-        <q-tab-panel
-          v-for="{ season, episodes } in categoryVideos"
-          :key="season"
-          :name="season"
-          class="tv-detail__panel"
+      <template v-else>
+        <q-tabs
+          v-model="tab"
+          dense
+          active-color="primary"
+          indicator-color="primary"
+          align="justify"
+          narrow-indicator
+          class="tv-detail__tabs"
         >
-          <q-list separator class="csf-drawer-list">
-            <q-item v-for="item in episodes" :key="item.video_f_path" class="csf-drawer-row">
-              <q-item-section class="csf-drawer-row__main">
-                <div class="csf-drawer-row__title">
-                  第 {{ padStart2(item.episode) }} 集
-                  <span
-                    v-for="capsule in subtitleCapsules(item)"
-                    :key="capsule.key"
-                    class="csf-drawer-group__pill"
-                    :class="`csf-drawer-group__pill--${capsule.key}`"
-                  >
-                    {{ capsule.label }}
-                  </span>
-                </div>
-              </q-item-section>
+          <q-tab
+            v-for="item in categoryVideos"
+            :key="item.season"
+            :name="item.season"
+            :label="`第 ${item.season} 季`"
+          />
+        </q-tabs>
 
-              <q-item-section side class="csf-drawer-row__ops">
-                <div class="csf-drawer-row__actions tv-detail__actions">
-                  <q-btn
-                    flat
-                    dense
-                    class="csf-icon-btn tv-detail__sub-list-btn"
-                    :color="hasAnySub(item) ? 'primary' : 'grey'"
-                    :icon="hasAnySub(item) ? 'subtitles' : 'subtitles_off'"
-                    :label="hasAnySub(item) ? '字幕列表' : '无字幕'"
-                    :disable="!hasAnySub(item)"
-                    :title="hasAnySub(item) ? '已有字幕（点开后可预览内容）' : '无字幕'"
-                    @click.stop="openSubList(item)"
-                  />
+        <q-separator />
 
-                  <btn-dialog-search-subtitle size="md" round :path="item.video_f_path" />
+        <div class="tv-detail__toolbar">
+          <q-space />
 
-                  <btn-upload-subtitle :path="item.video_f_path" dense class="csf-icon-btn" />
+          <btn-upload-multiple-for-tv :items="currentTabEpisodes" />
+        </div>
 
-                  <btn-dialog-preview-video
-                    :subtitle-url-list="item.sub_url_list"
-                    :video-url="item.video_url"
-                    :path="item.video_f_path"
-                    :on-btn-click="openPreview"
-                  />
-                </div>
-              </q-item-section>
-            </q-item>
-          </q-list>
-        </q-tab-panel>
-      </q-tab-panels>
+        <q-separator />
+
+        <q-tab-panels v-model="tab" animated class="tv-detail__panels">
+          <q-tab-panel
+            v-for="{ season, episodes } in categoryVideos"
+            :key="season"
+            :name="season"
+            class="tv-detail__panel"
+          >
+            <q-list separator class="csf-drawer-list">
+              <q-item v-for="item in episodes" :key="item.video_f_path" class="csf-drawer-row">
+                <q-item-section class="csf-drawer-row__main">
+                  <div class="csf-drawer-row__title">
+                    第 {{ padStart2(item.episode) }} 集
+                    <span
+                      v-for="capsule in subtitleCapsules(item)"
+                      :key="capsule.key"
+                      class="csf-drawer-group__pill"
+                      :class="`csf-drawer-group__pill--${capsule.key}`"
+                    >
+                      {{ capsule.label }}
+                    </span>
+                  </div>
+                </q-item-section>
+
+                <q-item-section side class="csf-drawer-row__ops">
+                  <div class="csf-drawer-row__actions tv-detail__actions">
+                    <q-btn
+                      flat
+                      dense
+                      class="csf-icon-btn tv-detail__sub-list-btn"
+                      :color="hasAnySub(item) ? 'primary' : 'grey'"
+                      :icon="hasAnySub(item) ? 'subtitles' : 'subtitles_off'"
+                      :label="hasAnySub(item) ? '字幕列表' : '无字幕'"
+                      :disable="!hasAnySub(item)"
+                      :title="hasAnySub(item) ? '已有字幕（点开后可预览内容）' : '无字幕'"
+                      @click.stop="openSubList(item)"
+                    />
+
+                    <btn-dialog-search-subtitle size="md" round :path="item.video_f_path" />
+
+                    <btn-upload-subtitle :path="item.video_f_path" dense class="csf-icon-btn" />
+
+                    <btn-dialog-preview-video
+                      :subtitle-url-list="item.sub_url_list"
+                      :video-url="item.video_url"
+                      :path="item.video_f_path"
+                      :on-btn-click="openPreview"
+                    />
+                  </div>
+                </q-item-section>
+              </q-item>
+            </q-list>
+          </q-tab-panel>
+        </q-tab-panels>
+      </template>
     </q-card>
   </q-dialog>
 
@@ -137,18 +148,26 @@ import DialogSubtitleText from 'pages/library/DialogSubtitleText';
 
 const props = defineProps({
   data: Object,
-  disabled: Boolean,
+  // 打开弹窗前拉取最新明细，保证看到的是更新媒体库后的数据
+  beforeOpen: Function,
 });
 
 const emit = defineEmits(['changed']);
 
 const visible = ref(false);
+const loading = ref(false);
 
-const openDetail = () => {
-  if (props.disabled) {
+const openDetail = async () => {
+  if (loading.value) {
     return;
   }
   visible.value = true;
+  loading.value = true;
+  try {
+    await props.beforeOpen?.();
+  } finally {
+    loading.value = false;
+  }
 };
 
 const hasAnySub = (item) => hasAnySubtitleFlag(item);
@@ -236,6 +255,14 @@ const padStart2 = (num) => {
   max-width: 150px;
 }
 
+.tv-detail__loading {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--csf-space-6);
+}
+
 .tv-detail__toolbar {
   display: flex;
   align-items: center;
@@ -283,5 +310,23 @@ const padStart2 = (num) => {
   text-overflow: ellipsis;
   -webkit-box-orient: unset;
   -webkit-line-clamp: unset;
+}
+
+/* 抽屉宽度不足以并排放四个操作时（窄窗口/手机），操作区改为独占下一行、靠右对齐；
+   699px 是单行能放下「集数 + 三个胶囊 + 四个操作」的下限，再窄标题就会被裁切 */
+@media (max-width: 699px) {
+  .tv-detail__panel .csf-drawer-row {
+    flex-wrap: wrap;
+    row-gap: var(--csf-space-1);
+  }
+
+  .tv-detail__panel .csf-drawer-row__main {
+    flex: 1 1 100%;
+  }
+
+  .tv-detail__panel .csf-drawer-row__ops {
+    flex: 0 0 100%;
+    padding-left: 0;
+  }
 }
 </style>

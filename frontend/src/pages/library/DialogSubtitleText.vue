@@ -1,9 +1,11 @@
 <template>
   <q-dialog v-model="model">
     <q-card class="sub-text-preview">
-      <q-card-section class="row items-center no-wrap q-pb-sm">
-        <div class="text-subtitle2 ellipsis" :title="fileName">{{ fileName }}</div>
-        <q-space />
+      <q-card-section class="csf-overlay__header">
+        <div class="csf-overlay__heading">
+          <div class="csf-overlay__title">字幕预览</div>
+          <div class="csf-overlay__hint" :title="fileName">{{ fileName }}</div>
+        </div>
         <q-btn icon="close" flat round dense class="csf-icon-btn--md" v-close-popup title="关闭" />
       </q-card-section>
 
@@ -84,6 +86,8 @@ watch(
 <style scoped lang="scss">
 .sub-text-preview {
   width: min(92vw, 720px);
+  /* Quasar 给非全屏弹层加了 max-width: 560px，不带 .q-dialog__inner 的 scoped 规则压不过它 */
+  max-width: min(92vw, 720px);
 }
 
 .sub-text-preview__body {
@@ -108,5 +112,47 @@ watch(
   color: var(--csf-text);
   white-space: pre-wrap;
   word-break: break-word;
+}
+
+/* 手机 / 触屏平板：底部浮层形态，满宽贴底 */
+@media (max-width: 599px), (pointer: coarse) and (max-width: 899px) {
+  .q-dialog__inner > .sub-text-preview {
+    position: fixed;
+    inset: auto 0 0;
+    display: flex;
+    flex-direction: column;
+    width: 100vw;
+    max-width: 100vw;
+    /* 顶部留出约 56px 页面，长内容在浮层内滚动 */
+    max-height: calc(100dvh - 56px);
+    border-bottom: 0;
+    border-radius: var(--csf-radius-lg) var(--csf-radius-lg) 0 0;
+    overflow: hidden;
+  }
+
+  /* 虚拟滚动需要确定的容器高度；卡片再有 max-height 兜底 */
+  .sub-text-preview__body {
+    flex: 1 1 auto;
+    height: calc(100vh - 200px);
+    height: calc(100dvh - 200px);
+    min-height: 0;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  /* 时间列独占一行，正文跟着占满整行，避免 190px 时间列把文字压窄 */
+  .sub-text-preview__list .q-item {
+    flex-wrap: wrap;
+    padding: var(--csf-space-2) var(--csf-space-4);
+  }
+
+  .sub-text-preview__time {
+    flex: 0 0 100%;
+    width: 100%;
+  }
+
+  /* 正文的 flex 基准是 0，不显式给整行宽度就会和时间列挤在同一行、被压成竖排 */
+  .sub-text-preview__text {
+    flex: 1 1 100%;
+  }
 }
 </style>

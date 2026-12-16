@@ -7,6 +7,7 @@ type CommonSettings struct {
 	RunScanAtStartUp         bool     `json:"run_scan_at_start_up"`         // 完成引导设置后，下次运行程序就开始扫描
 	MoviePaths               []string `json:"movie_paths"`                  // 电影的目录
 	SeriesPaths              []string `json:"series_paths"`                 // 连续剧的目录
+	EnableLibraryWatch       bool     `json:"enable_library_watch"`         // 本地目录监控，网络挂载的路径不会生效
 }
 
 func NewCommonSettings() *CommonSettings {

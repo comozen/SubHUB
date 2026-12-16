@@ -116,4 +116,11 @@ const submit = async () => {
   font-size: 12px;
   color: var(--csf-text-muted);
 }
+
+/* 窄屏行内边距收紧到 16px，吸顶栏跟着改，保持「已选计数」与集标题左对齐 */
+@media (max-width: 599px) {
+  .danmaku-picker__bar {
+    padding: var(--csf-space-2) var(--csf-space-4);
+  }
+}
 </style>

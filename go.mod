@@ -32,7 +32,7 @@ require (
 	github.com/tidwall/gjson v1.14.4
 	golang.org/x/crypto v0.13.0 // indirect
 	golang.org/x/net v0.15.0
-	golang.org/x/sys v0.12.0 // indirect
+	golang.org/x/sys v0.13.0 // indirect
 	golang.org/x/text v0.13.0
 	gonum.org/v1/gonum v0.9.3
 	gorm.io/driver/sqlite v1.4.4
@@ -44,6 +44,7 @@ require (
 	github.com/allanpk716/is_running_in_docker v0.0.1
 	github.com/cyruzin/golang-tmdb v1.5.0
 	github.com/elazarl/goproxy v0.0.0-20221015165544-a0805db90819
+	github.com/fsnotify/fsnotify v1.9.0
 	github.com/longbridgeapp/opencc v0.1.7
 	github.com/pkg/errors v0.9.1
 	github.com/urfave/cli/v2 v2.25.3

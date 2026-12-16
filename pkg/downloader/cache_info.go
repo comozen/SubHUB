@@ -202,24 +202,16 @@ func (d *Downloader) loadVideoListCache() error {
 	return nil
 }
 
-// SetMovieAndSeasonInfoV2 只把第一级目录的信息给缓存下来，比如 x:\电影\壮志凌云\壮志凌云.mp4 或者是连续剧的 x:\连续剧\绝命毒师 根目录
-func (d *Downloader) SetMovieAndSeasonInfoV2(mainList *backend2.NormalScanVideoResult) error {
+// convertMainListToV2 把一次扫描结果转换为主列表条目
+func convertMainListToV2(mainList *backend2.NormalScanVideoResult) ([]backend2.MovieInfoV2, []backend2.SeasonInfoV2) {
 
-	d.cacheLocker.Lock()
-	defer d.cacheLocker.Unlock()
-	// 缓存下来
-	cacheCenterFolder, err := pkg.GetRootCacheCenterFolder()
-	if err != nil {
-		return err
+	movieInfos := make([]backend2.MovieInfoV2, 0)
+	seasonInfos := make([]backend2.SeasonInfoV2, 0)
+	if mainList == nil {
+		return movieInfos, seasonInfos
 	}
-	var movieInfos = make([]backend2.MovieInfoV2, 0)
-	var seasonInfos = make([]backend2.SeasonInfoV2, 0)
 
-	movieInfosFileName := filepath.Join(cacheCenterFolder, "movie_main_list.json")
-	seasonInfosFileName := filepath.Join(cacheCenterFolder, "season_main_list.json")
-
-	if mainList != nil && mainList.MoviesDirMap != nil {
-
+	if mainList.MoviesDirMap != nil {
 		mainList.MoviesDirMap.Any(func(movieDirRootPath interface{}, moviesFPath interface{}) bool {
 
 			oneMovieDirRootPath := movieDirRootPath.(string)
@@ -232,15 +224,9 @@ func (d *Downloader) SetMovieAndSeasonInfoV2(mainList *backend2.NormalScanVideoR
 			}
 			return false
 		})
-
-		err = strcut_json.ToFile(movieInfosFileName, movieInfos)
-		if err != nil {
-			return err
-		}
 	}
 
-	if mainList != nil && mainList.SeriesDirMap != nil {
-
+	if mainList.SeriesDirMap != nil {
 		mainList.SeriesDirMap.Any(func(seriesRootPathName interface{}, seriesNames interface{}) bool {
 
 			oneSeriesRootPathName := seriesRootPathName.(string)
@@ -253,14 +239,142 @@ func (d *Downloader) SetMovieAndSeasonInfoV2(mainList *backend2.NormalScanVideoR
 			}
 			return false
 		})
+	}
 
-		err = strcut_json.ToFile(seasonInfosFileName, seasonInfos)
+	return movieInfos, seasonInfos
+}
+
+// SetMovieAndSeasonInfoV2 只把第一级目录的信息给缓存下来，比如 x:\电影\壮志凌云\壮志凌云.mp4 或者是连续剧的 x:\连续剧\绝命毒师 根目录
+func (d *Downloader) SetMovieAndSeasonInfoV2(mainList *backend2.NormalScanVideoResult) error {
+
+	d.cacheLocker.Lock()
+	defer d.cacheLocker.Unlock()
+	// 缓存下来
+	cacheCenterFolder, err := pkg.GetRootCacheCenterFolder()
+	if err != nil {
+		return err
+	}
+
+	movieInfos, seasonInfos := convertMainListToV2(mainList)
+
+	if mainList != nil && mainList.MoviesDirMap != nil {
+		err = strcut_json.ToFile(filepath.Join(cacheCenterFolder, "movie_main_list.json"), movieInfos)
+		if err != nil {
+			return err
+		}
+	}
+
+	if mainList != nil && mainList.SeriesDirMap != nil {
+		err = strcut_json.ToFile(filepath.Join(cacheCenterFolder, "season_main_list.json"), seasonInfos)
 		if err != nil {
 			return err
 		}
 	}
 
 	return nil
+}
+
+// MainListDiff 主列表增量同步结果，Removed 用于清理对应的字幕明细缓存
+type MainListDiff struct {
+	AddedMovies   []string
+	AddedSeries   []string
+	RemovedMovies []string
+	RemovedSeries []string
+	Movies        []backend2.MovieInfoV2
+	Seasons       []backend2.SeasonInfoV2
+}
+
+func (d MainListDiff) Changed() bool {
+	return len(d.AddedMovies)+len(d.AddedSeries)+len(d.RemovedMovies)+len(d.RemovedSeries) > 0
+}
+
+// BuildMainListDiff 以旧主列表为基准应用最新扫描结果：保留旧顺序，新增追加在末尾
+func BuildMainListDiff(oldMovies []backend2.MovieInfoV2, oldSeasons []backend2.SeasonInfoV2,
+	newMovies []backend2.MovieInfoV2, newSeasons []backend2.SeasonInfoV2) MainListDiff {
+
+	diff := MainListDiff{}
+
+	newMovieSet := make(map[string]bool, len(newMovies))
+	for _, one := range newMovies {
+		newMovieSet[one.VideoFPath] = true
+	}
+	oldMovieSet := make(map[string]bool, len(oldMovies))
+	for _, one := range oldMovies {
+		oldMovieSet[one.VideoFPath] = true
+		if newMovieSet[one.VideoFPath] == false {
+			diff.RemovedMovies = append(diff.RemovedMovies, one.VideoFPath)
+			continue
+		}
+		diff.Movies = append(diff.Movies, one)
+	}
+	for _, one := range newMovies {
+		if oldMovieSet[one.VideoFPath] == false {
+			diff.Movies = append(diff.Movies, one)
+			diff.AddedMovies = append(diff.AddedMovies, one.VideoFPath)
+		}
+	}
+
+	newSeasonSet := make(map[string]bool, len(newSeasons))
+	for _, one := range newSeasons {
+		newSeasonSet[one.RootDirPath] = true
+	}
+	oldSeasonSet := make(map[string]bool, len(oldSeasons))
+	for _, one := range oldSeasons {
+		oldSeasonSet[one.RootDirPath] = true
+		if newSeasonSet[one.RootDirPath] == false {
+			diff.RemovedSeries = append(diff.RemovedSeries, one.RootDirPath)
+			continue
+		}
+		diff.Seasons = append(diff.Seasons, one)
+	}
+	for _, one := range newSeasons {
+		if oldSeasonSet[one.RootDirPath] == false {
+			diff.Seasons = append(diff.Seasons, one)
+			diff.AddedSeries = append(diff.AddedSeries, one.RootDirPath)
+		}
+	}
+
+	return diff
+}
+
+// SyncMainListV2 按最新扫描结果增量更新主列表缓存，没有变化时不写文件。
+// 扫描结果里某类目录为 nil 时（没配置该路径）保留该类旧条目，不当作全部删除。
+func (d *Downloader) SyncMainListV2(mainList *backend2.NormalScanVideoResult) (MainListDiff, error) {
+
+	d.cacheLocker.Lock()
+	defer d.cacheLocker.Unlock()
+
+	oldMovies, oldSeasons, err := d.readMainListFiles()
+	if err != nil {
+		return MainListDiff{}, err
+	}
+
+	scannedMovies, scannedSeasons := convertMainListToV2(mainList)
+	newMovies, newSeasons := oldMovies, oldSeasons
+	if mainList != nil && mainList.MoviesDirMap != nil {
+		newMovies = scannedMovies
+	}
+	if mainList != nil && mainList.SeriesDirMap != nil {
+		newSeasons = scannedSeasons
+	}
+
+	diff := BuildMainListDiff(oldMovies, oldSeasons, newMovies, newSeasons)
+	if diff.Changed() == false {
+		return diff, nil
+	}
+
+	cacheCenterFolder, err := pkg.GetRootCacheCenterFolder()
+	if err != nil {
+		return diff, err
+	}
+	if err = strcut_json.ToFile(filepath.Join(cacheCenterFolder, "movie_main_list.json"), diff.Movies); err != nil {
+		return diff, err
+	}
+	if err = strcut_json.ToFile(filepath.Join(cacheCenterFolder, "season_main_list.json"), diff.Seasons); err != nil {
+		return diff, err
+	}
+
+	return diff, nil
 }
 
 // GetMovieInfoAndSeasonInfoV2 只把第一级目录的信息给缓存下来，比如 x:\电影\壮志凌云\壮志凌云.mp4 或者是连续剧的 x:\连续剧\绝命毒师 根目录

@@ -11,10 +11,10 @@
       <div class="tv-card__footer">
         <div class="tv-card__meta">
           <div class="tv-card__detail-trigger" title="点击查看剧集与字幕">
-            <dialog-t-v-detail :data="detailInfo" :disabled="totalVideoCount === 0" @changed="getDetailInfo">
-              <div class="tv-card__count" :class="{ 'has-subtitle': totalVideoCount > 0 }">
+            <dialog-t-v-detail :data="detailInfo" :before-open="getDetailInfo" @changed="getDetailInfo">
+              <div class="tv-card__count has-subtitle">
                 <q-icon name="video_library" size="16px" />
-                <span class="tv-card__count-text">{{ totalVideoCount > 0 ? '剧集列表' : '无剧集' }}</span>
+                <span class="tv-card__count-text">剧集列表</span>
               </div>
             </dialog-t-v-detail>
           </div>
@@ -23,13 +23,13 @@
             <btn-dialog-search-subtitle
               :path="firstEpisodePath"
               :episodes="detailInfo?.one_video_info ?? []"
-              :disable="!firstEpisodePath"
+              :before-open="getDetailInfo"
             />
           </div>
         </div>
 
         <div class="tv-card__upload" @click.stop>
-          <btn-upload-multiple-for-tv :items="detailInfo?.one_video_info ?? []" />
+          <btn-upload-multiple-for-tv :items="detailInfo?.one_video_info ?? []" :before-open="getDetailInfo" />
         </div>
       </div>
     </div>
@@ -37,12 +37,12 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import DialogTVDetail from 'pages/library/tvs/DialogTVDetail';
 import BtnUploadMultipleForTv from 'pages/library/tvs/BtnUploadMultipleForTv';
 import BtnDialogSearchSubtitle from 'pages/library/BtnDialogSearchSubtitle';
 import LibraryApi from 'src/api/LibraryApi';
-import { getUrl, subtitleUploadList } from 'pages/library/use-library';
+import { getUrl } from 'pages/library/use-library';
 
 const props = defineProps({
   data: Object,
@@ -69,23 +69,12 @@ const getDetailInfo = async () => {
   detailInfo.value = res;
 };
 
-const totalVideoCount = computed(() => detailInfo.value?.one_video_info?.length ?? 0);
-
+// 明细不预拉，点开任一入口时才请求，保证看到的是最新缓存
 // 剧集级搜索入口默认落到首集；其他集在剧集详情里逐集搜
 const firstEpisodePath = computed(() => detailInfo.value?.one_video_info?.[0]?.video_f_path ?? '');
 
-watch(subtitleUploadList, (val, oldValue) => {
-  if (
-    detailInfo.value?.one_video_info.some((e) => oldValue.map((f) => f.video_f_path).includes(e.video_f_path)) &&
-    !detailInfo.value?.one_video_info.some((e) => val.map((f) => f.video_f_path).includes(e.video_f_path))
-  ) {
-    getDetailInfo();
-  }
-});
-
 onMounted(() => {
   getPosterInfo();
-  getDetailInfo();
 });
 </script>
 

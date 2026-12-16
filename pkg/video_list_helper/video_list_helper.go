@@ -112,6 +112,16 @@ func (v *VideoListHelper) ClearSubInfoCache() {
 	v.subInfoCache.Clear()
 }
 
+// DeleteMovieSubCache 视频从媒体库消失时清掉它的缓存条目
+func (v *VideoListHelper) DeleteMovieSubCache(videoFPath string) {
+	v.subInfoCache.DeleteMovie(videoFPath)
+}
+
+// DeleteSeriesSubCache 剧集根目录从媒体库消失时清掉它的缓存条目
+func (v *VideoListHelper) DeleteSeriesSubCache(rootDirPath string) {
+	v.subInfoCache.DeleteSeries(rootDirPath)
+}
+
 // RefreshOneVideoSubs 字幕文件增删后只更新这一个视频的缓存条目；
 // 只重扫目录拿文件列表，不重新 ffprobe（内封字幕轨不随字幕文件变化）
 func (v *VideoListHelper) RefreshOneVideoSubs(videoFPath string) {

@@ -6,6 +6,7 @@ import (
 
 	"github.com/comozen/SubHUB/internal/backend/automation"
 	"github.com/comozen/SubHUB/pkg/downloader"
+	"github.com/comozen/SubHUB/pkg/library_watch"
 	"github.com/comozen/SubHUB/pkg/lock"
 	"github.com/comozen/SubHUB/pkg/logic/file_downloader"
 	"github.com/comozen/SubHUB/pkg/types/backend"
@@ -24,6 +25,8 @@ type ControllerBase struct {
 	videoScanAndRefreshHelperLocker lock.Lock
 	videoScanStatus                 scanStatus
 	restartSignal                   chan interface{}
+	libraryWatchMu                  sync.Mutex
+	libraryWatcher                  *library_watch.Watcher
 }
 
 // scanStatus 扫描状态在后台 goroutine 写、HTTP handler 读，字段由锁保护
@@ -81,6 +84,9 @@ func (cb *ControllerBase) GetPathUrlMap() map[string]string {
 }
 
 func (cb *ControllerBase) Close() {
+	cb.libraryWatchMu.Lock()
+	cb.stopLibraryWatchLocked()
+	cb.libraryWatchMu.Unlock()
 	cb.videoScanAndRefreshHelperLocker.Close()
 }
 

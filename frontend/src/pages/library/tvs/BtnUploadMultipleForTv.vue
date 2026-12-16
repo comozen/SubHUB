@@ -6,6 +6,7 @@
     icon="upload"
     v-bind="$attrs"
     :label="dense ? '' : '上传整季字幕'"
+    :loading="opening"
     @click="handleUploadClick"
     title="选择多个字幕上传"
   />
@@ -176,11 +177,14 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  // 打开上传面板前拉取最新剧集明细（剧集卡片不预拉明细）
+  beforeOpen: Function,
 });
 
 const inputFiles = ref(null);
 const qFile = ref(null);
 const show = ref(false);
+const opening = ref(false);
 const submitting = ref(false);
 const mapForm = reactive({});
 const isDragover = ref(false);
@@ -188,9 +192,17 @@ const uploadFiles = ref([]);
 const resultShow = ref(false);
 const result = reactive({ success: [], fail: [] });
 
-const handleUploadClick = () => {
+const handleUploadClick = async () => {
+  if (opening.value) {
+    return;
+  }
+  opening.value = true;
+  try {
+    await props.beforeOpen?.();
+  } finally {
+    opening.value = false;
+  }
   show.value = true;
-  // qFile.value.$el.click();
 };
 
 const upload = async () => {

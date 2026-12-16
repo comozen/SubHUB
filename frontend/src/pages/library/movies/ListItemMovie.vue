@@ -78,7 +78,7 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue';
 import LibraryApi from 'src/api/LibraryApi';
-import { getUrl, subtitleUploadList } from 'pages/library/use-library';
+import { getUrl, libraryListVersion, subtitleUploadList } from 'pages/library/use-library';
 import BtnUploadSubtitle from 'pages/library/BtnUploadSubtitle';
 import BtnDialogPreviewVideo from 'pages/library/BtnDialogPreviewVideo';
 import BtnDialogSearchSubtitle from 'pages/library/BtnDialogSearchSubtitle';
@@ -149,6 +149,11 @@ const openEmbeddedPreview = (sub) => {
     trackHint: { id: sub.index, label: sub.title, language: sub.language },
   });
 };
+
+// 卡片胶囊依赖明细，保留预拉；主列表重新拉取（如更新媒体库完成）后失效重拉
+watch(libraryListVersion, () => {
+  getDetailInfo();
+});
 
 watch(subtitleUploadList, (val, oldVal) => {
   const prev = oldVal ?? [];

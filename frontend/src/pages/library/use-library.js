@@ -12,6 +12,9 @@ export const coverRule = ref(LocalStorage.getItem('coverRule') ?? 'poster.jpg');
 export const originMovies = ref([]);
 export const originTvs = ref([]);
 
+// 主列表每次重新拉取后递增，预拉明细的卡片据此失效重拉（如更新媒体库完成后）
+export const libraryListVersion = ref(0);
+
 const movies = computed(() =>
   originMovies.value.map((movie) => ({
     ...movie,
@@ -51,6 +54,7 @@ export const getLibraryList = async () => {
   } else {
     originMovies.value = res.movie_infos_v2;
     originTvs.value = res.season_infos_v2;
+    libraryListVersion.value += 1;
   }
 };
 

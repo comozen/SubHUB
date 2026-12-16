@@ -472,16 +472,9 @@ onBeforeUnmount(stopPolling);
   color: var(--csf-success-text);
 }
 
-/* 窄屏：工具栏换行让搜索框独占一行；操作区从右侧 230px 改成整行下移 */
+/* 窄屏：工具栏换行由全局 .page-toolbar 规则处理，这里只放宽搜索框；
+   操作区从右侧 230px 改成整行下移 */
 @media (max-width: 599px) {
-  .task-list .page-toolbar {
-    flex-wrap: wrap;
-  }
-
-  .task-list .page-toolbar__spacer {
-    display: none;
-  }
-
   .task-list__search {
     width: 100%;
   }

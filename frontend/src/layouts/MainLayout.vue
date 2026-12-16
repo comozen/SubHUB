@@ -57,6 +57,26 @@
         <q-list class="app-drawer__menu">
           <menu-item v-for="route in menus" :menu-info="route" :key="`${route.name}${route.path}`" />
         </q-list>
+
+        <div class="app-watch">
+          <div class="app-watch__head">
+            <span class="app-watch__dot" :class="{ 'is-on': watchEnabled }"></span>
+            <span class="app-watch__label">目录监控{{ watchEnabled ? '已开启' : '已关闭' }}</span>
+          </div>
+
+          <div class="app-watch__hint">媒体目录有增删时，自动同步媒体库。</div>
+
+          <q-btn
+            :label="watchEnabled ? '关闭监控' : '开启监控'"
+            :color="watchEnabled ? 'negative' : 'primary'"
+            icon="radar"
+            dense
+            no-caps
+            class="app-watch__btn"
+            :loading="watchSubmitting"
+            @click="toggleWatch"
+          />
+        </div>
       </div>
     </q-drawer>
 
@@ -68,17 +88,51 @@
 
 <script setup>
 import routes from 'src/router/routes';
-import { ref } from 'vue';
+import { onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import MenuItem from 'layouts/MenuItem';
 import { userState } from 'src/store/userState';
 import { LocalStorage } from 'quasar';
 import AccessApi from 'src/api/AccessApi';
+import LibraryApi from 'src/api/LibraryApi';
+import { SystemMessage } from 'src/utils/message';
 
 const router = useRouter();
 
 const leftDrawerOpen = ref(false);
 const menus = routes.find((e) => e.path === '/').children;
+
+const watchEnabled = ref(false);
+const watchSubmitting = ref(false);
+
+const refreshWatchStatus = async () => {
+  const [res] = await LibraryApi.getWatchStatus();
+  if (res) {
+    watchEnabled.value = res.enabled === true;
+  }
+};
+
+const toggleWatch = async () => {
+  watchSubmitting.value = true;
+  const [res, err] = await LibraryApi.toggleWatch(!watchEnabled.value);
+  watchSubmitting.value = false;
+
+  if (err !== null) {
+    SystemMessage.error(err.message);
+    return;
+  }
+  // 网络挂载等场景无法启用：开关保持关闭并提示原因
+  if (res?.enabled !== true && res?.reason) {
+    watchEnabled.value = false;
+    SystemMessage.error(res.reason);
+    return;
+  }
+
+  watchEnabled.value = res.enabled === true;
+  SystemMessage.success(watchEnabled.value ? '目录监控已开启' : '目录监控已关闭');
+};
+
+onMounted(refreshWatchStatus);
 
 const logout = () => {
   userState.username = '';
@@ -236,6 +290,63 @@ const logout = () => {
   min-height: 0;
   margin-top: var(--csf-space-8);
   overflow-y: auto;
+}
+
+/* 抽屉底部的目录监控开关，卡片样式沿用 subhub 分支的任务卡片 */
+.app-watch {
+  flex: none;
+  margin-top: var(--csf-space-3);
+  padding: var(--csf-space-3);
+  border: 1px solid var(--csf-border);
+  border-radius: var(--csf-radius-md);
+  background: var(--csf-surface-soft);
+}
+
+.app-watch__head {
+  display: flex;
+  align-items: center;
+  gap: var(--csf-space-2);
+}
+
+/* 关闭态用 toast 错误提示同款红色（Quasar negative），开启后转绿；光晕用全局规格 */
+.app-watch__dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #c10015;
+  box-shadow: var(--csf-shadow-negative-ring);
+}
+
+.app-watch__dot.is-on {
+  background: var(--csf-success);
+  box-shadow: var(--csf-shadow-success-ring);
+}
+
+.app-watch__label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--csf-text-secondary);
+}
+
+.app-watch__hint {
+  margin-top: var(--csf-space-2);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--csf-text-muted);
+}
+
+/* 与媒体库卡片上的「上传字幕」按钮（csf-btn-soft）同尺寸 */
+.app-watch__btn {
+  width: 100%;
+  min-height: 36px;
+  padding: 0 var(--csf-space-3);
+  border-radius: var(--csf-radius-sm);
+  margin-top: var(--csf-space-3);
+}
+
+.app-watch__btn :deep(.q-icon) {
+  font-size: 18px;
 }
 
 @media (max-width: 1023px) {
