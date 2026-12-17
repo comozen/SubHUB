@@ -796,11 +796,17 @@ a {
    用法：给 q-dialog 内的浮层卡片加类名 .csf-sheet；
    卡片内部的滚动区（flex: 1; min-height: 0）和安全区留白仍由各自组件声明 */
 @media (max-width: 599px), (pointer: coarse) and (max-width: 899px) {
+  /* 浮层内层去掉默认内边距并改为底部对齐，卡片以正常流参与布局。
+     不用 position:fixed：Quasar 滑入动画作用在 .q-dialog__inner 的 transform 上，
+     fixed 卡片会跟 transform 打架（打开时定位跳变/闪动），正常流则随内层一起滑动 */
+  .q-dialog__inner:has(> .csf-sheet) {
+    padding: 0 !important;
+    align-items: flex-end !important;
+  }
+
   /* 工具类语义：必须压过各组件 scoped 里的桌面尺寸规则（编译后带 scope 属性、
      特异性和这里同级），所以统一 !important；组件自己的滚动区规则不受影响 */
   .q-dialog__inner > .csf-sheet {
-    position: fixed !important;
-    inset: auto 0 0 !important;
     display: flex !important;
     flex-direction: column !important;
     width: 100vw !important;

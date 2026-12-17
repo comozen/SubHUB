@@ -353,6 +353,12 @@ const padStart2 = (num) => {
 }
 
 @media (max-width: 599px) {
+  /* 打开时先出 loading 再换成列表，卡片会被内容撑高导致浮层"先小后大"地跳；
+     移动端直接占满可用高度，开合高度恒定 */
+  .csf-drawer.csf-sheet {
+    min-height: calc(100vh - 56px);
+    min-height: calc(100dvh - 56px);
+  }
   /* 左中右三栏：左=集数，中=胶囊（一行一个），右=操作按钮（垂直居中）。
      浮层几何与动作钮样式分别由全局 .csf-sheet / csf-icon-btn--soft 提供 */
   .tv-detail__panel .csf-drawer-row {
