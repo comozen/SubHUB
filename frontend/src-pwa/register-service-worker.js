@@ -4,38 +4,45 @@ import { register } from 'register-service-worker'
 // events passes a ServiceWorkerRegistration instance in their arguments.
 // ServiceWorkerRegistration: https://developer.mozilla.org/en-US/docs/Web/API/ServiceWorkerRegistration
 
-register(process.env.SERVICE_WORKER_FILE, {
-  // The registrationOptions object will be passed as the second argument
-  // to ServiceWorkerContainer.register()
-  // https://developer.mozilla.org/en-US/docs/Web/API/ServiceWorkerContainer/register#Parameter
+// SERVICE_WORKER_FILE 只有 quasar build/dev -m pwa 才会注入；dev server 跑着时执行过一次
+// quasar build -m pwa，.quasar/client-entry.js 会被重写成 PWA 版本并 import 到这里，
+// 此时 SPA 模式连 process 都不存在——直接引用会让整个入口挂掉（页面白屏）。没有变量就跳过。
+const swFile = typeof process !== 'undefined' ? process.env.SERVICE_WORKER_FILE : undefined
 
-  // registrationOptions: { scope: './' },
+if (swFile) {
+  register(swFile, {
+    // The registrationOptions object will be passed as the second argument
+    // to ServiceWorkerContainer.register()
+    // https://developer.mozilla.org/en-US/docs/Web/API/ServiceWorkerContainer/register#Parameter
 
-  ready (/* registration */) {
-    // console.log('Service worker is active.')
-  },
+    // registrationOptions: { scope: './' },
 
-  registered (/* registration */) {
-    // console.log('Service worker has been registered.')
-  },
+    ready (/* registration */) {
+      // console.log('Service worker is active.')
+    },
 
-  cached (/* registration */) {
-    // console.log('Content has been cached for offline use.')
-  },
+    registered (/* registration */) {
+      // console.log('Service worker has been registered.')
+    },
 
-  updatefound (/* registration */) {
-    // console.log('New content is downloading.')
-  },
+    cached (/* registration */) {
+      // console.log('Content has been cached for offline use.')
+    },
 
-  updated (/* registration */) {
-    // console.log('New content is available; please refresh.')
-  },
+    updatefound (/* registration */) {
+      // console.log('New content is downloading.')
+    },
 
-  offline () {
-    // console.log('No internet connection found. App is running in offline mode.')
-  },
+    updated (/* registration */) {
+      // console.log('New content is available; please refresh.')
+    },
 
-  error (/* err */) {
-    // console.error('Error during service worker registration:', err)
-  }
-})
+    offline () {
+      // console.log('No internet connection found. App is running in offline mode.')
+    },
+
+    error (/* err */) {
+      // console.error('Error during service worker registration:', err)
+    }
+  })
+}

@@ -29,7 +29,6 @@
             <template v-if="isTranslate(task)">
               <span>{{ langName(task.source_lang) }} → {{ langName(task.target_lang) }}</span>
               <span>{{ task.cue_count }} 条</span>
-              <span>{{ task.model }}</span>
             </template>
             <span v-else-if="task.sub_name" :title="task.sub_f_path">{{ task.sub_name }}</span>
             <span v-if="task.kind === 'danmaku' && task.source_site">{{ task.source_site }}</span>
@@ -749,8 +748,17 @@ onBeforeUnmount(() => {
     bottom: calc(var(--csf-space-4) + env(safe-area-inset-bottom));
   }
 
+  /* 任务类型标签（翻译/弹幕/校时）单独一行放在标题上方 */
+  .task-list__title-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+
   .task-list__item {
     flex-wrap: wrap;
+    /* 海报与右侧文字顶对齐，不随多行文本垂直居中 */
+    align-items: flex-start;
     padding: var(--csf-space-3);
   }
 

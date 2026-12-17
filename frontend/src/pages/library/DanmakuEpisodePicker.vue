@@ -1,6 +1,12 @@
 <template>
-  <q-dialog v-model="model" position="left" class="csf-drawer-root">
-    <q-card class="csf-drawer">
+  <q-dialog
+    v-model="model"
+    :position="isMobile ? undefined : 'left'"
+    :transition-show="isMobile ? 'slide-up' : undefined"
+    :transition-hide="isMobile ? 'slide-down' : undefined"
+    class="csf-drawer-root"
+  >
+    <q-card class="csf-drawer csf-sheet">
       <q-card-section class="csf-overlay__header">
         <div class="csf-overlay__heading">
           <div class="csf-overlay__title">{{ title }}</div>
@@ -49,6 +55,7 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue';
+import { useQuasar } from 'quasar';
 import LibraryApi from 'src/api/LibraryApi';
 import { SystemMessage } from 'src/utils/message';
 
@@ -61,6 +68,10 @@ const props = defineProps({
   episodes: { type: Array, default: () => [] },
 });
 const emit = defineEmits(['update:modelValue', 'done']);
+
+const $q = useQuasar();
+// 移动端把左侧抽屉换成底部上滑浮层，与其他浮层同一套
+const isMobile = computed(() => $q.screen.lt.sm);
 
 const model = computed({
   get: () => props.modelValue,

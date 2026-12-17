@@ -13,7 +13,7 @@
   />
 
   <q-dialog v-model="visible" transition-show="slide-up" transition-hide="slide-down">
-    <q-card class="sub-search">
+    <q-card class="sub-search csf-sheet">
       <q-card-section class="sub-search__header">
         <div class="sub-search__heading">
           <div class="sub-search__title">搜索</div>
@@ -130,24 +130,8 @@ const openPicker = ({ providerId, candidate, siteName }) => {
   padding: var(--csf-space-4) var(--csf-space-5) var(--csf-space-5);
 }
 
-/* 窄屏 / 触屏平板：居中弹窗改成底部浮层，左右贴边、顶部露出页面。
-   卡片用 fixed 贴底，绕开 Quasar .q-dialog__inner 的居中 flex 布局 */
+/* 窄屏 / 触屏平板：居中弹窗改成底部浮层（几何走全局 .csf-sheet） */
 @media (max-width: 599px), (pointer: coarse) and (max-width: 899px) {
-  .q-dialog__inner > .sub-search {
-    position: fixed;
-    inset: auto 0 0;
-    display: flex;
-    flex-direction: column;
-    width: 100vw;
-    max-width: 100vw;
-    /* 顶部留出约 56px 页面，长内容在浮层内滚动 */
-    max-height: calc(100vh - 56px);
-    max-height: calc(100dvh - 56px);
-    border-bottom: 0;
-    border-radius: var(--csf-radius-lg) var(--csf-radius-lg) 0 0;
-    overflow: hidden;
-  }
-
   /* 头部固定在浮层顶部，只有正文滚动；底部让出安全区 */
   .sub-search__body {
     flex: 1 1 auto;

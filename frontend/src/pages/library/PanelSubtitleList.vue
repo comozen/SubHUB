@@ -1,6 +1,12 @@
 <template>
-  <q-dialog v-model="model" position="left" class="csf-drawer-root">
-    <q-card class="csf-drawer">
+  <q-dialog
+    v-model="model"
+    :position="isMobile ? undefined : 'left'"
+    :transition-show="isMobile ? 'slide-up' : undefined"
+    :transition-hide="isMobile ? 'slide-down' : undefined"
+    class="csf-drawer-root"
+  >
+    <q-card class="csf-drawer csf-sheet">
       <q-card-section class="csf-overlay__header">
         <q-btn
           v-if="backable"
@@ -177,6 +183,8 @@ const props = defineProps({
 const emit = defineEmits(['update:modelValue', 'preview', 'preview-embedded', 'changed', 'back']);
 
 const $q = useQuasar();
+// 移动端把左侧抽屉换成底部上滑浮层，与其他浮层同一套
+const isMobile = computed(() => $q.screen.lt.sm);
 
 const model = computed({
   get: () => props.modelValue,

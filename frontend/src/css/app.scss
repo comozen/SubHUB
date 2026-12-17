@@ -347,13 +347,10 @@ a {
   font-size: 14px;
 }
 
-/* Quasar 非 dense 按钮 .on-left 默认 12px 间距，收紧到与关键词胶囊 gap 一致 */
+/* 图标与文字的横向间距统一由本类的 flex gap 提供；
+   Quasar 的 .on-left/.on-right 边距会和 gap 叠加成 8px，这里清零 */
 .q-btn.csf-chip .on-left {
-  margin-right: var(--csf-space-1);
-}
-
-.q-btn.csf-chip .on-right {
-  margin-left: var(--csf-space-1);
+  margin-right: 0;
 }
 
 /* 这一级按钮的图标/加载圈到文字的间距统一成 6px：
@@ -589,6 +586,33 @@ a {
   }
 }
 
+/* 软底图标圆钮（移动端变体）：30px 常显浅主色圆底，与状态胶囊同高；
+   悬停/按压加深，禁用态回中性底。桌面端不启用该变体 */
+@media (max-width: 599px) {
+  .q-btn.csf-icon-btn--soft {
+    width: 30px;
+    height: 30px;
+    min-width: 30px;
+    min-height: 30px;
+    padding: 0;
+    background: var(--csf-primary-soft);
+    transition: background-color 0.2s ease;
+  }
+
+  .q-btn.csf-icon-btn--soft .q-icon {
+    font-size: 16px;
+  }
+
+  .q-btn.csf-icon-btn--soft:hover,
+  .q-btn.csf-icon-btn--soft.q-btn--active {
+    background: var(--csf-primary-soft-strong);
+  }
+
+  .q-btn.csf-icon-btn--soft.disabled {
+    background: var(--csf-bg);
+  }
+}
+
 .csf-overlay__title {
   overflow: hidden;
   font-size: 17px;
@@ -746,6 +770,13 @@ a {
     padding: var(--csf-space-3) var(--csf-space-4) var(--csf-space-1);
   }
 
+  /* 三色字幕类型胶囊在移动端整体缩小一号 */
+  .csf-drawer-group__pill {
+    padding: 1px 8px;
+    font-size: 11px;
+    line-height: 1.5;
+  }
+
   .csf-drawer-row {
     padding: var(--csf-space-2) var(--csf-space-4);
   }
@@ -758,6 +789,28 @@ a {
 
   .csf-drawer-row .csf-drawer-row__ops {
     padding-left: var(--csf-space-2);
+  }
+}
+
+/* 底部上滑浮层统一几何（手机 + 触屏平板）：贴底、满宽、上方圆角、顶部露约 56px。
+   用法：给 q-dialog 内的浮层卡片加类名 .csf-sheet；
+   卡片内部的滚动区（flex: 1; min-height: 0）和安全区留白仍由各自组件声明 */
+@media (max-width: 599px), (pointer: coarse) and (max-width: 899px) {
+  /* 工具类语义：必须压过各组件 scoped 里的桌面尺寸规则（编译后带 scope 属性、
+     特异性和这里同级），所以统一 !important；组件自己的滚动区规则不受影响 */
+  .q-dialog__inner > .csf-sheet {
+    position: fixed !important;
+    inset: auto 0 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    width: 100vw !important;
+    max-width: 100vw !important;
+    height: auto !important;
+    max-height: calc(100vh - 56px) !important;
+    max-height: calc(100dvh - 56px) !important;
+    border-bottom: 0 !important;
+    border-radius: var(--csf-radius-lg) var(--csf-radius-lg) 0 0 !important;
+    overflow: hidden !important;
   }
 }
 

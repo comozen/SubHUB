@@ -1,8 +1,14 @@
+import axios from 'axios';
 import { LocalStorage } from 'quasar';
 import { router } from 'src/router';
 import { userState } from 'src/store/userState';
 
 const handleError = (error) => {
+  // 主动取消（切换页面、重新拉列表时 abort 旧请求）不是错误：静默拒绝，不打日志也不走 401 处理
+  if (axios.isCancel(error) || error?.message === 'canceled') {
+    return Promise.reject({ error, message: 'canceled', canceled: true });
+  }
+
   // eslint-disable-next-line
   console.error('interceptor catch the error!\n', error);
   let errorMessageText = error.data?.message || error.message || '网络错误';

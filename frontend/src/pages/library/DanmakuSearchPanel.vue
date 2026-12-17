@@ -243,5 +243,16 @@ onMounted(() => {
   .danmaku-search__site {
     padding: var(--csf-space-3);
   }
+
+  /* 窄屏信息列改为纵向两行：标题一行、置信度换行到下一行，不再挤向右侧下载按钮 */
+  .danmaku-search__site-info {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+
+  .danmaku-search__site-title {
+    max-width: 100%;
+  }
 }
 </style>

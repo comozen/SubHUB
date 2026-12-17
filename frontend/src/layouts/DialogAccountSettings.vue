@@ -1,6 +1,6 @@
 <template>
   <q-dialog v-model="model" transition-show="slide-up" transition-hide="slide-down">
-    <q-card class="account-dialog">
+    <q-card class="account-dialog csf-sheet">
       <q-card-section class="csf-overlay__header">
         <div class="csf-overlay__heading">
           <div class="csf-overlay__title">{{ isUsername ? '修改用户名' : '修改密码' }}</div>
@@ -182,19 +182,16 @@ const submit = async () => {
   padding: var(--csf-space-5);
 }
 
-/* 手机 / 触屏平板：底部浮层形态，满宽贴底 */
+/* 手机 / 触屏平板：底部浮层形态；几何走全局 .csf-sheet，这里只补安全区 */
 @media (max-width: 599px), (pointer: coarse) and (max-width: 899px) {
   .q-dialog__inner > .account-dialog {
-    position: fixed;
-    inset: auto 0 0;
-    width: 100vw;
-    max-width: 100vw;
-    border-radius: var(--csf-radius-lg) var(--csf-radius-lg) 0 0;
     padding-bottom: env(safe-area-inset-bottom);
-    overflow: hidden;
   }
 
   .account-dialog__body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
     padding: var(--csf-space-4);
   }
 }

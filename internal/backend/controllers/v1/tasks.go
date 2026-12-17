@@ -123,7 +123,6 @@ func (cb *ControllerBase) ListTasks(c *gin.Context) {
 			PosterThumbUrl:   posterThumbUrl,
 			SourceLang:       record.SourceLang,
 			TargetLang:       record.TargetLang,
-			Model:            record.ModelName,
 			CueCount:         record.CueCount,
 			PromptTokens:     record.PromptTokens,
 			CompletionTokens: record.CompletionTokens,

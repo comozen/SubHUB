@@ -18,7 +18,7 @@
     @before-show="handleBeforeShow"
     @hide="stopPlayback"
   >
-    <q-card class="preview-dialog">
+    <q-card class="preview-dialog csf-sheet">
       <q-card-section class="preview-dialog__header">
         <div class="preview-dialog__title" :title="fileName">{{ displayTitle }}</div>
 
@@ -712,19 +712,8 @@ const handleBeforeShow = () => {
   text-align: center;
 }
 
-/* 手机 / 触屏平板：跟随搜索浮层的底部浮层形态，视频铺满卡片宽度。
-   卡片用 fixed 贴底，绕开 Quasar .q-dialog__inner 的居中 flex 布局 */
+/* 手机 / 触屏平板：跟随搜索浮层的底部浮层形态（几何走全局 .csf-sheet），视频铺满卡片宽度 */
 @media (max-width: 599px), (pointer: coarse) and (max-width: 899px) {
-  .q-dialog__inner > .preview-dialog {
-    position: fixed;
-    inset: auto 0 0;
-    width: 100vw;
-    max-width: 100vw;
-    border-bottom: 0;
-    border-radius: var(--csf-radius-lg) var(--csf-radius-lg) 0 0;
-    overflow: hidden;
-  }
-
   /* 头部拆两行：标题 + 关闭在首行，字幕与字号控件独占第二行 */
   .preview-dialog__header {
     flex-wrap: wrap;

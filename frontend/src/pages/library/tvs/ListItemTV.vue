@@ -2,7 +2,7 @@
   <q-card flat class="tv-card">
     <div class="tv-card__cover">
       <div v-if="!posterUrl" class="tv-card__cover-placeholder"></div>
-      <q-img v-else :src="getUrl(posterUrl)" class="tv-card__image" no-spinner style="height: 240px" fit="cover" />
+      <q-img v-else :src="getUrl(posterUrl)" class="tv-card__image" no-spinner fit="cover" />
     </div>
 
     <div class="tv-card__body">
@@ -20,7 +20,17 @@
           </div>
 
           <div class="tv-card__meta-actions">
+            <btn-upload-multiple-for-tv
+              v-if="isMobile"
+              :items="detailInfo?.one_video_info ?? []"
+              :before-open="getDetailInfo"
+              dense
+              class="csf-icon-btn csf-icon-btn--soft"
+              @click.stop
+            />
+
             <btn-dialog-search-subtitle
+              class="csf-icon-btn--soft"
               :path="firstEpisodePath"
               :episodes="detailInfo?.one_video_info ?? []"
               :before-open="getDetailInfo"
@@ -28,7 +38,7 @@
           </div>
         </div>
 
-        <div class="tv-card__upload" @click.stop>
+        <div v-if="!isMobile" class="tv-card__upload" @click.stop>
           <btn-upload-multiple-for-tv :items="detailInfo?.one_video_info ?? []" :before-open="getDetailInfo" />
         </div>
       </div>
@@ -38,6 +48,7 @@
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { useQuasar } from 'quasar';
 import DialogTVDetail from 'pages/library/tvs/DialogTVDetail';
 import BtnUploadMultipleForTv from 'pages/library/tvs/BtnUploadMultipleForTv';
 import BtnDialogSearchSubtitle from 'pages/library/BtnDialogSearchSubtitle';
@@ -47,6 +58,10 @@ import { cardCacheWarming, getUrl } from 'pages/library/use-library';
 const props = defineProps({
   data: Object,
 });
+
+const $q = useQuasar();
+// 移动端切换横向行卡：上传按钮从整行按钮降级为动作行里的图标
+const isMobile = computed(() => $q.screen.lt.sm);
 
 const posterInfo = ref(null);
 const detailInfo = ref(null);
@@ -245,19 +260,46 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 599px) {
+  /* 移动端改为横向行卡：海报缩略图在左，信息列在右，一屏能看到更多条目 */
+  .tv-card {
+    flex-direction: row;
+  }
+
+  .tv-card__cover {
+    flex: 0 0 auto;
+    width: 88px;
+    padding: 10px 0 10px 10px;
+  }
+
   .tv-card__cover-placeholder,
   .tv-card__image {
-    height: 220px;
+    height: 108px;
   }
 
   .tv-card__body {
-    gap: 10px;
-    padding: 0 10px 12px;
+    gap: 6px;
+    padding: 10px 12px 10px 10px;
+    min-width: 0;
   }
 
   .tv-card__title {
-    min-height: 40px;
+    min-height: 0;
     font-size: 14px;
+  }
+
+  /* 状态胶囊和动作图标同排；极窄屏允许换行，不互相压 */
+  .tv-card__meta {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+
+  /* 动作图标换到左侧，状态胶囊靠右；软底圆钮样式走全局 csf-icon-btn--soft */
+  .tv-card__meta-actions {
+    flex-wrap: wrap;
+    gap: 8px;
+    order: -1;
+    margin-left: 0;
+    margin-right: auto;
   }
 }
 </style>

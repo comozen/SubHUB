@@ -44,4 +44,11 @@ import ExportSettingBtnDialog from 'pages/settings/BtnDialogExportSetting';
 .submit-bar__group--right {
   margin-left: auto;
 }
+
+@media (max-width: 599px) {
+  /* 移动端不提供配置导出入口，只保留保存/重置 */
+  .submit-bar__group--right {
+    display: none;
+  }
+}
 </style>

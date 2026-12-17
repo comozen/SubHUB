@@ -10,8 +10,14 @@
     <slot></slot>
   </span>
 
-  <q-dialog v-model="visible" position="left" class="csf-drawer-root">
-    <q-card class="csf-drawer">
+  <q-dialog
+    v-model="visible"
+    :position="isMobile ? undefined : 'left'"
+    :transition-show="isMobile ? 'slide-up' : undefined"
+    :transition-hide="isMobile ? 'slide-down' : undefined"
+    class="csf-drawer-root"
+  >
+    <q-card class="csf-drawer csf-sheet">
       <q-card-section class="csf-overlay__header">
         <div class="csf-overlay__heading">
           <div class="csf-overlay__title">{{ data?.name }}</div>
@@ -63,14 +69,16 @@
               <q-item v-for="item in episodes" :key="item.video_f_path" class="csf-drawer-row">
                 <q-item-section class="csf-drawer-row__main">
                   <div class="csf-drawer-row__title">
-                    第 {{ padStart2(item.episode) }} 集
-                    <span
-                      v-for="capsule in subtitleCapsules(item)"
-                      :key="capsule.key"
-                      class="csf-drawer-group__pill"
-                      :class="`csf-drawer-group__pill--${capsule.key}`"
-                    >
-                      {{ capsule.label }}
+                    <span class="csf-drawer-row__ep">第 {{ padStart2(item.episode) }} 集</span>
+                    <span class="tv-detail__pills">
+                      <span
+                        v-for="capsule in subtitleCapsules(item)"
+                        :key="capsule.key"
+                        class="csf-drawer-group__pill"
+                        :class="`csf-drawer-group__pill--${capsule.key}`"
+                      >
+                        {{ capsule.label }}
+                      </span>
                     </span>
                   </div>
                 </q-item-section>
@@ -80,7 +88,7 @@
                     <q-btn
                       flat
                       dense
-                      class="csf-icon-btn tv-detail__sub-list-btn"
+                      class="csf-icon-btn csf-icon-btn--soft tv-detail__sub-list-btn"
                       :color="hasAnySub(item) ? 'primary' : 'grey'"
                       :icon="hasAnySub(item) ? 'subtitles' : 'subtitles_off'"
                       :label="hasAnySub(item) ? '字幕列表' : '无字幕'"
@@ -89,11 +97,12 @@
                       @click.stop="openSubList(item)"
                     />
 
-                    <btn-dialog-search-subtitle size="md" round :path="item.video_f_path" />
+                    <btn-dialog-search-subtitle size="md" round class="csf-icon-btn--soft" :path="item.video_f_path" />
 
-                    <btn-upload-subtitle :path="item.video_f_path" dense class="csf-icon-btn" />
+                    <btn-upload-subtitle :path="item.video_f_path" dense class="csf-icon-btn csf-icon-btn--soft" />
 
                     <btn-dialog-preview-video
+                      class="csf-icon-btn--soft"
                       :subtitle-url-list="item.sub_url_list"
                       :video-url="item.video_url"
                       :path="item.video_f_path"
@@ -138,6 +147,7 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue';
+import { useQuasar } from 'quasar';
 import BtnUploadSubtitle from 'pages/library/BtnUploadSubtitle';
 import BtnDialogPreviewVideo from 'pages/library/BtnDialogPreviewVideo';
 import BtnDialogSearchSubtitle from 'pages/library/BtnDialogSearchSubtitle';
@@ -153,6 +163,10 @@ const props = defineProps({
 });
 
 const emit = defineEmits(['changed']);
+
+const $q = useQuasar();
+// 移动端把左侧抽屉换成底部上滑浮层，与其他浮层同一套
+const isMobile = computed(() => $q.screen.lt.sm);
 
 const visible = ref(false);
 const loading = ref(false);
@@ -312,6 +326,14 @@ const padStart2 = (num) => {
   -webkit-line-clamp: unset;
 }
 
+/* 胶囊组：桌面与集数同行并排；移动端改为中间列、一行一个 */
+.csf-drawer .tv-detail__panel .tv-detail__pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
 /* 抽屉宽度不足以并排放四个操作时（窄窗口/手机），操作区改为独占下一行、靠右对齐；
    699px 是单行能放下「集数 + 三个胶囊 + 四个操作」的下限，再窄标题就会被裁切 */
 @media (max-width: 699px) {
@@ -327,6 +349,64 @@ const padStart2 = (num) => {
   .tv-detail__panel .csf-drawer-row__ops {
     flex: 0 0 100%;
     padding-left: 0;
+  }
+}
+
+@media (max-width: 599px) {
+  /* 左中右三栏：左=集数，中=胶囊（一行一个），右=操作按钮（垂直居中）。
+     浮层几何与动作钮样式分别由全局 .csf-sheet / csf-icon-btn--soft 提供 */
+  .tv-detail__panel .csf-drawer-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 8px;
+  }
+
+  /* main / title 只是语义包裹，展开后让集数、胶囊组、操作区直接成为三栏 */
+  .csf-drawer .tv-detail__panel .csf-drawer-row__main,
+  .csf-drawer .tv-detail__panel .csf-drawer-row__title {
+    display: contents;
+  }
+
+  .tv-detail__panel .csf-drawer-row__ep {
+    white-space: nowrap;
+  }
+
+  .csf-drawer .tv-detail__panel .tv-detail__pills {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .tv-detail__panel .csf-drawer-row__ops {
+    justify-self: end;
+    align-items: center;
+    padding-left: 0;
+  }
+
+  .tv-detail__panel .tv-detail__actions {
+    flex-wrap: nowrap;
+    gap: 8px;
+    align-items: center;
+  }
+
+  /* 「字幕列表」在移动端只留图标，退化为和其它动作一致的软底圆钮 */
+  .tv-detail__panel .tv-detail__actions :deep(.tv-detail__sub-list-btn) {
+    width: 30px;
+    padding: 0;
+  }
+
+  .tv-detail__panel .tv-detail__actions :deep(.tv-detail__sub-list-btn .block) {
+    /* Quasar 的排版工具类 .block 是 display:block !important，这里必须同样带 !important 才能隐藏 */
+    display: none !important;
+  }
+
+  /* 标签隐藏后，图标仍带着 Quasar 的 on-left 右边距，会让图标在圆钮里偏左 */
+  .tv-detail__panel .tv-detail__actions :deep(.tv-detail__sub-list-btn .q-icon) {
+    margin-right: 0;
+    margin-left: 0;
   }
 }
 </style>

@@ -1,15 +1,8 @@
 <template>
-  <q-card flat class="movie-card">
+  <q-card flat class="movie-card" :style="{ '--movie-cover-height': coverHeight }">
     <div class="movie-card__cover">
-      <div v-if="!posterUrl" :style="{ height: coverHeight }" class="movie-card__cover-placeholder"></div>
-      <q-img
-        v-else
-        :src="getUrl(posterUrl)"
-        class="movie-card__image"
-        no-spinner
-        :style="{ height: coverHeight }"
-        fit="cover"
-      />
+      <div v-if="!posterUrl" class="movie-card__cover-placeholder"></div>
+      <q-img v-else :src="getUrl(posterUrl)" class="movie-card__image" no-spinner fit="cover" />
 
       <div v-if="capsules.length > 0" class="movie-card__capsules">
         <span
@@ -25,6 +18,18 @@
 
     <div class="movie-card__body">
       <div class="movie-card__title text-ellipsis-line-2" :title="data.name">{{ data.name }}</div>
+
+      <!-- 移动端行卡海报太窄放不下遮罩胶囊，改到标题下方内联展示 -->
+      <div v-if="capsules.length > 0" class="movie-card__capsules-inline">
+        <span
+          v-for="capsule in capsules"
+          :key="capsule.key"
+          class="csf-drawer-group__pill"
+          :class="`csf-drawer-group__pill--${capsule.key}`"
+        >
+          {{ capsule.label }}
+        </span>
+      </div>
 
       <div class="movie-card__meta">
         <div
@@ -42,10 +47,18 @@
         </div>
 
         <div class="movie-card__meta-actions">
-          <btn-dialog-search-subtitle :path="props.data.video_f_path" is-movie />
+          <btn-upload-subtitle
+            v-if="isMobile"
+            :path="data.video_f_path"
+            dense
+            class="csf-icon-btn csf-icon-btn--soft"
+          />
+
+          <btn-dialog-search-subtitle class="csf-icon-btn--soft" :path="props.data.video_f_path" is-movie />
 
           <btn-dialog-preview-video
             ref="previewRef"
+            class="csf-icon-btn--soft"
             :subtitle-url-list="detialInfo?.sub_url_list"
             :video-url="detialInfo?.video_url"
             :path="data.video_f_path"
@@ -54,7 +67,7 @@
         </div>
       </div>
 
-      <div class="movie-card__upload">
+      <div v-if="!isMobile" class="movie-card__upload">
         <btn-upload-subtitle :path="data.video_f_path" />
       </div>
     </div>
@@ -77,6 +90,7 @@
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { useQuasar } from 'quasar';
 import LibraryApi from 'src/api/LibraryApi';
 import { cardCacheWarming, getUrl, libraryListVersion, subtitleUploadList } from 'pages/library/use-library';
 import BtnUploadSubtitle from 'pages/library/BtnUploadSubtitle';
@@ -93,6 +107,10 @@ const props = defineProps({
     default: '200px',
   },
 });
+
+const $q = useQuasar();
+// 移动端切换横向行卡：上传按钮从整行按钮降级为动作行里的图标
+const isMobile = computed(() => $q.screen.lt.sm);
 
 const posterInfo = ref(null);
 const detialInfo = ref(null);
@@ -253,6 +271,7 @@ onBeforeUnmount(() => {
 .movie-card__cover-placeholder,
 .movie-card__image {
   width: 100%;
+  height: var(--movie-cover-height);
   border-radius: var(--csf-radius-sm);
   background: linear-gradient(180deg, var(--csf-bg-muted) 0%, var(--csf-bg-sunken) 100%);
 }
@@ -267,6 +286,11 @@ onBeforeUnmount(() => {
   align-items: flex-start;
   gap: 6px;
   pointer-events: none;
+}
+
+/* 行卡形态的胶囊位（移动端专属，桌面隐藏） */
+.movie-card__capsules-inline {
+  display: none;
 }
 
 .movie-card__body {
@@ -353,14 +377,58 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 599px) {
+  /* 移动端改为横向行卡：海报缩略图在左，信息列在右，一屏能看到更多条目 */
+  .movie-card {
+    flex-direction: row;
+  }
+
+  .movie-card__cover {
+    flex: 0 0 auto;
+    width: 88px;
+    padding: 10px 0 10px 10px;
+  }
+
+  .movie-card__cover-placeholder,
+  .movie-card__image {
+    height: 108px;
+  }
+
+  /* 缩略图太窄放不下遮罩胶囊，改到标题下方内联展示 */
+  .movie-card__capsules {
+    display: none;
+  }
+
+  .movie-card__capsules-inline {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
   .movie-card__body {
-    gap: 10px;
-    padding: 0 10px 12px;
+    gap: 6px;
+    padding: 10px 12px 10px 10px;
+    min-width: 0;
   }
 
   .movie-card__title {
-    min-height: 40px;
+    min-height: 0;
     font-size: 14px;
+  }
+
+  /* 状态胶囊和三个动作图标同排；极窄屏允许换行，不互相压 */
+  .movie-card__meta {
+    flex-wrap: wrap;
+    row-gap: 6px;
+    margin-top: auto;
+  }
+
+  /* 动作图标换到左侧，状态胶囊靠右；软底圆钮样式走全局 csf-icon-btn--soft */
+  .movie-card__meta-actions {
+    flex-wrap: wrap;
+    gap: 8px;
+    order: -1;
+    margin-left: 0;
+    margin-right: auto;
   }
 }
 </style>

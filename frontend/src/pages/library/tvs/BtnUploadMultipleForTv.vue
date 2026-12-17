@@ -1,6 +1,6 @@
 <template>
   <q-btn
-    class="csf-btn-soft"
+    :class="dense ? '' : 'csf-btn-soft'"
     color="primary"
     flat
     icon="upload"
@@ -23,7 +23,7 @@
 
   <q-dialog v-model="show" transition-show="slide-up" transition-hide="slide-down" @before-show="handleBeforeShow">
     <q-card
-      class="upload-dialog relative-position"
+      class="upload-dialog csf-sheet relative-position"
       @dragover="handleDragenter"
       @drop="handleDrop"
       @dragleave="handleDragleave"
@@ -117,7 +117,7 @@
   </q-dialog>
 
   <q-dialog v-model="resultShow" transition-show="slide-up" transition-hide="slide-down">
-    <q-card class="upload-result">
+    <q-card class="upload-result csf-sheet">
       <q-card-section class="csf-overlay__header">
         <div class="csf-overlay__heading">
           <div class="csf-overlay__title">上传结果</div>
@@ -342,21 +342,8 @@ const handleBeforeShow = () => {
   overflow: auto;
 }
 
-/* 手机 / 触屏平板：与其它浮层一致的底部浮层形态 */
+/* 手机 / 触屏平板：底部浮层形态（几何走全局 .csf-sheet） */
 @media (max-width: 599px), (pointer: coarse) and (max-width: 899px) {
-  .q-dialog__inner > .upload-dialog,
-  .q-dialog__inner > .upload-result {
-    position: fixed;
-    inset: auto 0 0;
-    width: 100vw;
-    max-width: 100vw;
-    max-height: calc(100vh - 56px);
-    max-height: calc(100dvh - 56px);
-    border-bottom: 0;
-    border-radius: var(--csf-radius-lg) var(--csf-radius-lg) 0 0;
-    overflow: hidden;
-  }
-
   /* 每行改为两行：文件名整行，第二行选集数 + 删除 */
   .upload-dialog .q-item {
     flex-wrap: wrap;

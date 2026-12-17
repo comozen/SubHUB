@@ -55,9 +55,10 @@ const clearSearch = () => {
   height: 100%;
 }
 
+/* 移动端卡片是横向行卡，整行铺满 */
 @media (max-width: 599px) {
   .tv-index__grid {
-    grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+    grid-template-columns: 1fr;
     gap: 10px;
   }
 }

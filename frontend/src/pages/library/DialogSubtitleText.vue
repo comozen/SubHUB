@@ -1,6 +1,6 @@
 <template>
   <q-dialog v-model="model" transition-show="slide-up" transition-hide="slide-down">
-    <q-card class="sub-text-preview">
+    <q-card class="sub-text-preview csf-sheet">
       <q-card-section class="csf-overlay__header">
         <div class="csf-overlay__heading">
           <div class="csf-overlay__title">字幕预览</div>
@@ -114,22 +114,8 @@ watch(
   word-break: break-word;
 }
 
-/* 手机 / 触屏平板：底部浮层形态，满宽贴底 */
+/* 手机 / 触屏平板：底部浮层形态（几何走全局 .csf-sheet） */
 @media (max-width: 599px), (pointer: coarse) and (max-width: 899px) {
-  .q-dialog__inner > .sub-text-preview {
-    position: fixed;
-    inset: auto 0 0;
-    display: flex;
-    flex-direction: column;
-    width: 100vw;
-    max-width: 100vw;
-    /* 顶部留出约 56px 页面，长内容在浮层内滚动 */
-    max-height: calc(100dvh - 56px);
-    border-bottom: 0;
-    border-radius: var(--csf-radius-lg) var(--csf-radius-lg) 0 0;
-    overflow: hidden;
-  }
-
   /* 虚拟滚动需要确定的容器高度；卡片再有 max-height 兜底 */
   .sub-text-preview__body {
     flex: 1 1 auto;

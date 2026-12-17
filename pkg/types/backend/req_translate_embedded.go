@@ -31,7 +31,6 @@ type ReplyTaskRecord struct {
 	PosterThumbUrl   string    `json:"poster_thumb_url,omitempty"`
 	SourceLang       string    `json:"source_lang"`
 	TargetLang       string    `json:"target_lang"`
-	Model            string    `json:"model"`
 	CueCount         int       `json:"cue_count"`
 	PromptTokens     int       `json:"prompt_tokens"`
 	CompletionTokens int       `json:"completion_tokens"`
