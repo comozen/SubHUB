@@ -57,11 +57,15 @@ func (cb *ControllerBase) LoginHandler(c *gin.Context) {
 
 	// 用户账号密码匹配
 	loginLimiter.reset(clientKey)
-	nowAccessToken := pkg.GenerateAccessToken()
-	common.SetAccessToken(nowAccessToken)
-	if saveErr := web_token.Save(nowAccessToken); saveErr != nil {
-		// 落盘失败只影响重启后要重新登录，不影响本次登录
-		cb.fileDownloader.Log.Warningln("LoginHandler.SaveAccessToken", saveErr)
+	nowAccessToken := common.GetAccessToken()
+	if nowAccessToken == "" {
+		// 已有 token 时复用，避免新登录把其他设备挤下线；只有登出和改密码会作废它
+		nowAccessToken = pkg.GenerateAccessToken()
+		common.SetAccessToken(nowAccessToken)
+		if saveErr := web_token.Save(nowAccessToken); saveErr != nil {
+			// 落盘失败只影响重启后要重新登录，不影响本次登录
+			cb.fileDownloader.Log.Warningln("LoginHandler.SaveAccessToken", saveErr)
+		}
 	}
 	cb.fileDownloader.Log.Infoln("LoginHandler success, username:", nowUserInfo.Username, "client:", clientKey)
 	c.JSON(http.StatusOK, backend2.ReplyLogin{AccessToken: nowAccessToken,
