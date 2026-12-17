@@ -152,7 +152,19 @@ module.exports = configure((ctx) => ({
   // https://v2.quasar.dev/quasar-cli/developing-pwa/configuring-pwa
   pwa: {
     workboxPluginMode: 'GenerateSW', // 'GenerateSW' or 'InjectManifest'
-    workboxOptions: {}, // only for GenerateSW
+    workboxOptions: {
+      // 部署后客户端下次打开即生效；同时清掉旧版本预缓存，
+      // 避免旧 index.html 配上已被清理的 chunk 哈希导致白屏
+      skipWaiting: true,
+      clientsClaim: true,
+      cleanupOutdatedCaches: true,
+      // 运行时内联进 service-worker.js，避免再生产一个哈希命名的 workbox-*.js
+      // （后端需要为根目录每个产物单独挂路由，单文件省一条）
+      inlineWorkboxRuntime: true,
+      // movi-player（内嵌 FFmpeg WASM）异步 chunk 约 11MB，workbox 默认 2MB 上限会让构建报错；
+      // 预缓存它的代价只有它自身内容变更时重新下载一次，换来首次打开预览免等待
+      maximumFileSizeToCacheInBytes: 16 * 1024 * 1024,
+    }, // GenerateSW options
 
     // for the custom service worker ONLY (/src-pwa/custom-service-worker.[js|ts])
     // if using workbox in InjectManifest mode
@@ -162,12 +174,13 @@ module.exports = configure((ctx) => ({
 
     manifest: {
       name: `SubHUB`,
-      short_name: `CSF Panel`,
+      short_name: `SubHUB`,
       description: `SubHUB`,
       display: 'standalone',
-      orientation: 'portrait',
-      background_color: '#ffffff',
-      theme_color: '#027be3',
+      // 预览视频横屏观看是高频场景，不锁竖屏
+      orientation: 'any',
+      background_color: '#f4f7fb',
+      theme_color: '#1677ff',
       icons: [
         {
           src: 'icons/android-chrome-192x192.png',
@@ -178,6 +191,12 @@ module.exports = configure((ctx) => ({
           src: 'icons/android-chrome-512x512.png',
           sizes: '512x512',
           type: 'image/png',
+        },
+        {
+          src: 'icons/android-chrome-maskable-512x512.png',
+          sizes: '512x512',
+          type: 'image/png',
+          purpose: 'maskable',
         },
       ],
     },

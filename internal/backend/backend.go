@@ -79,17 +79,31 @@ func (b *BackEnd) start() {
 	common.SetAccessToken(web_token.Load())
 	cbBase, v1Router := InitRouter(engine, b.fileDownloader, b.downloader, b.restartSignal, b.preJob)
 
-	engine.GET("/", func(c *gin.Context) {
+	// index.html 与 service-worker.js 是 PWA 的版本入口，必须每次回源校验，
+	// 否则安装到桌面的壳会长期滞留旧版本
+	serveIndex := func(c *gin.Context) {
+		c.Header("Cache-Control", "no-cache")
 		c.Header("content-type", "text/html;charset=utf-8")
-		c.String(http.StatusOK, string(dist.SpaIndexHtml))
+		c.String(http.StatusOK, string(dist.IndexHtml))
+	}
+	engine.GET("/", serveIndex)
+	// workbox 的 navigateFallback 指向 /index.html，service worker 安装预缓存时也会来取
+	engine.GET("/index.html", serveIndex)
+	engine.GET("/manifest.json", middle.StaticAssetGzip(), func(c *gin.Context) {
+		c.Header("Cache-Control", "no-cache")
+		c.Data(http.StatusOK, "application/json;charset=utf-8", dist.ManifestJSON)
+	})
+	engine.GET("/service-worker.js", middle.StaticAssetGzip(), func(c *gin.Context) {
+		c.Header("Cache-Control", "no-cache")
+		c.Data(http.StatusOK, "text/javascript;charset=utf-8", dist.ServiceWorkerJS)
 	})
 	// 前端产物：缓存头 + gzip 一起挂，媒体静态路由不经过这里（需要保留 Range）
-	spaAssets := engine.Group("/", middle.StaticAssetCache(), middle.StaticAssetGzip())
-	spaAssets.StaticFS(dist.SpaFolderJS, dist.Assets(dist.SpaFolderName+dist.SpaFolderJS, dist.SpaJS))
-	spaAssets.StaticFS(dist.SpaFolderCSS, dist.Assets(dist.SpaFolderName+dist.SpaFolderCSS, dist.SpaCSS))
-	spaAssets.StaticFS(dist.SpaFolderFonts, dist.Assets(dist.SpaFolderName+dist.SpaFolderFonts, dist.SpaFonts))
-	spaAssets.StaticFS(dist.SpaFolderIcons, dist.Assets(dist.SpaFolderName+dist.SpaFolderIcons, dist.SpaIcons))
-	spaAssets.StaticFS(dist.SpaFolderImages, dist.Assets(dist.SpaFolderName+dist.SpaFolderImages, dist.SpaImages))
+	pwaAssets := engine.Group("/", middle.StaticAssetCache(), middle.StaticAssetGzip())
+	pwaAssets.StaticFS(dist.FolderJS, dist.Assets(dist.FolderName+dist.FolderJS, dist.JS))
+	pwaAssets.StaticFS(dist.FolderCSS, dist.Assets(dist.FolderName+dist.FolderCSS, dist.CSS))
+	pwaAssets.StaticFS(dist.FolderFonts, dist.Assets(dist.FolderName+dist.FolderFonts, dist.Fonts))
+	pwaAssets.StaticFS(dist.FolderIcons, dist.Assets(dist.FolderName+dist.FolderIcons, dist.Icons))
+	pwaAssets.StaticFS(dist.FolderImages, dist.Assets(dist.FolderName+dist.FolderImages, dist.Images))
 
 	engine.Any("/api", func(c *gin.Context) {
 		c.Redirect(http.StatusMovedPermanently, "/")

@@ -9,10 +9,10 @@ add ./.npmrc /usr/src/app
 RUN npm ci
 ADD . /usr/src/app
 RUN ls -al
-RUN npm run build && ls -al dist/spa
+RUN npm run build && ls -al dist/pwa
 
 FROM library/nginx:alpine
-COPY --from=builder /usr/src/app/dist/spa /usr/share/nginx/html
+COPY --from=builder /usr/src/app/dist/pwa /usr/share/nginx/html
 COPY nginx.conf /etc/nginx/
 
 EXPOSE 80

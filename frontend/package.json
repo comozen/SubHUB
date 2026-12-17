@@ -10,7 +10,7 @@
     "lint": "eslint --ext .js,.vue ./",
     "test": "echo \"No test specified\" && exit 0",
     "dev": "node scripts/run-quasar-dev.cjs",
-    "build": "quasar build"
+    "build": "quasar build -m pwa"
   },
   "lint-staged": {
     "src/**/*.{js,vue}": [
