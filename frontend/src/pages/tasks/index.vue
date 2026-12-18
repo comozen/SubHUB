@@ -83,7 +83,7 @@
             </div>
 
             <q-btn
-              v-if="isRunning(task)"
+              v-if="isRunning(task) && task.kind !== 'danmaku'"
               icon="stop_circle"
               flat
               dense
@@ -95,7 +95,7 @@
             />
 
             <q-btn
-              v-else
+              v-else-if="!isRunning(task)"
               icon="delete_outline"
               flat
               dense
@@ -474,12 +474,13 @@ async function loadMore() {
 const isRunning = (task) => task.status === 'running' || task.status === 'pending';
 
 const confirmCancel = (task) => {
-  const translate = isTranslate(task);
+  let message = `确定终止「${task.sub_name || task.video_name}」的时间轴校准吗？字幕文件保持不变。`;
+  if (isTranslate(task)) {
+    message = `确定终止「${task.video_name}」的翻译吗？已完成的批次会丢弃。`;
+  }
   $q.dialog({
-    title: translate ? '终止翻译' : '终止校时',
-    message: translate
-      ? `确定终止「${task.video_name}」的翻译吗？已完成的批次会丢弃。`
-      : `确定终止「${task.sub_name || task.video_name}」的时间轴校准吗？字幕文件保持不变。`,
+    title: `终止${kindLabel(task.kind)}`,
+    message,
     ok: { flat: true, class: 'csf-btn-soft' },
     cancel: { flat: true, class: 'csf-btn-ghost' },
     persistent: true,
@@ -521,15 +522,12 @@ const confirmCleanup = () => {
 };
 
 const confirmDelete = (task) => {
-  const translate = isTranslate(task);
   $q.dialog({
-    title: translate ? '删除翻译记录' : '删除校时记录',
+    title: '删除任务记录',
     html: true,
-    message: translate
-      ? '确定删除这条翻译记录吗？<br>' +
-        '<strong class="text-negative">记录</strong>和缓存的<strong class="text-negative">源字幕</strong>会一并删除，译文文件保留在原位置。'
-      : '确定删除这条校时记录吗？<br>' +
-        '只移除<strong class="text-negative">任务记录</strong>，字幕文件保留在原位置。',
+    message:
+      '确定删除这条任务记录吗？<br>' +
+      '只移除<strong class="text-negative">任务记录</strong>，字幕/弹幕文件保留在原位置。',
     ok: { flat: true, class: 'csf-btn-soft' },
     cancel: { flat: true, class: 'csf-btn-ghost' },
     persistent: true,

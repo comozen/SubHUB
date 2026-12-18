@@ -1,4 +1,5 @@
 import { register } from 'register-service-worker'
+import { markPwaUpdateReady, setPwaRegistration } from '../src/composables/use-pwa-update'
 
 // The ready(), registered(), cached(), updatefound() and updated()
 // events passes a ServiceWorkerRegistration instance in their arguments.
@@ -17,12 +18,12 @@ if (swFile) {
 
     // registrationOptions: { scope: './' },
 
-    ready (/* registration */) {
-      // console.log('Service worker is active.')
+    ready (registration) {
+      setPwaRegistration(registration)
     },
 
-    registered (/* registration */) {
-      // console.log('Service worker has been registered.')
+    registered (registration) {
+      setPwaRegistration(registration)
     },
 
     cached (/* registration */) {
@@ -33,8 +34,8 @@ if (swFile) {
       // console.log('New content is downloading.')
     },
 
-    updated (/* registration */) {
-      // console.log('New content is available; please refresh.')
+    updated (registration) {
+      markPwaUpdateReady(registration)
     },
 
     offline () {
