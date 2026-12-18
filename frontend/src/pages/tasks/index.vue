@@ -123,14 +123,14 @@
     </q-list>
 
     <q-btn
-      class="task-list__refresh"
-      icon="refresh"
+      class="task-list__cleanup"
+      icon="cleaning_services"
       color="primary"
       round
-      :loading="refreshing"
-      title="刷新"
-      aria-label="刷新任务列表"
-      @click="load"
+      :loading="cleaning"
+      title="清理失效任务"
+      aria-label="清理失效任务"
+      @click="confirmCleanup"
     >
       <template #loading>
         <q-spinner />
@@ -160,6 +160,7 @@ const PAGE_SIZE = 30;
 const tasks = ref([]);
 const loading = ref(false);
 const loadingMore = ref(false);
+const cleaning = ref(false);
 const hasMore = ref(false);
 
 // 搜索结果单独存一份：后端按 keyword 过滤，不受已加载的分页窗口限制，能命中更早的任务
@@ -184,7 +185,6 @@ const isSearching = computed(() => keyword.value !== '');
 const filteredTasks = computed(() => (isSearching.value ? searchTasks.value : tasks.value));
 const canLoadMore = computed(() => (isSearching.value ? searchHasMore.value : hasMore.value));
 const loadingMoreNow = computed(() => (isSearching.value ? searchLoading.value : loadingMore.value));
-const refreshing = computed(() => (isSearching.value ? searchLoading.value : loading.value));
 
 const showEmpty = computed(() => {
   if (isSearching.value) {
@@ -499,6 +499,27 @@ const openCompare = (id) => {
   showCompare.value = true;
 };
 
+const confirmCleanup = () => {
+  $q.dialog({
+    title: '清理失效任务',
+    message: '将一键清理对应电影目录或剧集季目录已不存在的任务记录，任务记录和缓存的源字幕会一并删除，此操作不可恢复。',
+    ok: { flat: true, class: 'csf-btn-soft' },
+    cancel: { flat: true, class: 'csf-btn-ghost' },
+    persistent: true,
+  }).onOk(async () => {
+    cleaning.value = true;
+    const [res, err] = await LibraryApi.cleanupTasks();
+    cleaning.value = false;
+    if (err !== null) {
+      SystemMessage.error(err.message);
+      return;
+    }
+    const cleaned = res?.cleaned ?? 0;
+    SystemMessage.success(cleaned > 0 ? `已清理 ${cleaned} 个失效任务` : '没有需要清理的任务');
+    load();
+  });
+};
+
 const confirmDelete = (task) => {
   const translate = isTranslate(task);
   $q.dialog({
@@ -570,13 +591,13 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped lang="scss">
-/* 刷新改为右下角悬浮圆钮 */
+/* 清理失效任务改为右下角悬浮圆钮 */
 .task-list {
   /* 底部留出圆钮的占位，最后一条任务不被遮住 */
   padding-bottom: calc(var(--csf-page-padding) + 56px);
 }
 
-.task-list__refresh {
+.task-list__cleanup {
   position: fixed;
   right: var(--csf-space-5);
   bottom: var(--csf-space-5);
@@ -586,7 +607,7 @@ onBeforeUnmount(() => {
   box-shadow: var(--csf-shadow-sm);
 }
 
-.task-list__refresh :deep(.q-icon) {
+.task-list__cleanup :deep(.q-icon) {
   font-size: 22px;
 }
 
@@ -743,7 +764,7 @@ onBeforeUnmount(() => {
 
 /* 窄屏：操作区从右侧 230px 改成整行下移 */
 @media (max-width: 599px) {
-  .task-list__refresh {
+  .task-list__cleanup {
     right: var(--csf-space-4);
     bottom: calc(var(--csf-space-4) + env(safe-area-inset-bottom));
   }

@@ -24,6 +24,8 @@ class LibraryApi extends BaseApi {
 
   getTasks = (params, config) => this.http('/v1/tasks', params ?? {}, 'GET', config);
 
+  cleanupTasks = () => this.http('/v1/tasks/cleanup', {}, 'POST');
+
   deleteTask = (id) => this.http(`/v1/tasks/${id}`, {}, 'DELETE');
 
   cancelTask = (id) => this.http(`/v1/tasks/${id}/cancel`, {}, 'POST');

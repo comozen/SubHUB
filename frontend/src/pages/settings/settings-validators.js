@@ -73,7 +73,7 @@ const validators = [
     tab: 'subtitle',
     label: '时间轴最大偏移',
     check: (s) => {
-      const val = s.advanced_settings.timeline_fixer_settings.max_offset_time;
+      const val = s.timeline_fixer_settings.max_offset_time;
       return Number.isFinite(val) || '请输入数字';
     },
   },
@@ -81,7 +81,7 @@ const validators = [
     tab: 'subtitle',
     label: '时间轴最大偏移',
     check: (s) => {
-      const val = s.advanced_settings.timeline_fixer_settings.max_offset_time;
+      const val = s.timeline_fixer_settings.max_offset_time;
       return (val >= 1 && val <= 700) || '需要在 1 到 700 之间';
     },
   },
@@ -89,7 +89,7 @@ const validators = [
     tab: 'subtitle',
     label: '时间轴最小偏移',
     check: (s) => {
-      const val = s.advanced_settings.timeline_fixer_settings.min_offset;
+      const val = s.timeline_fixer_settings.min_offset;
       return Number.isFinite(val) || '请输入数字';
     },
   },
@@ -97,7 +97,7 @@ const validators = [
     tab: 'subtitle',
     label: '时间轴最小偏移',
     check: (s) => {
-      const val = s.advanced_settings.timeline_fixer_settings.min_offset;
+      const val = s.timeline_fixer_settings.min_offset;
       return (val > 0 && val <= 1) || '需要大于 0 且不超过 1';
     },
   },

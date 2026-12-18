@@ -55,6 +55,11 @@ type ReplyTaskList struct {
 	HasMore bool              `json:"has_more"`
 }
 
+// ReplyTaskCleanup 清理失效任务的结果，cleaned 为本次删除的任务记录数
+type ReplyTaskCleanup struct {
+	Cleaned int `json:"cleaned"`
+}
+
 type TranslateCompareCue struct {
 	Start  string `json:"start"`
 	End    string `json:"end"`

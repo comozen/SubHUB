@@ -114,6 +114,7 @@ func InitRouter(
 		GroupV1.POST("/subtitles/refresh_media_server_sub_list", cbV1.RefreshMediaServerSubList)
 		GroupV1.POST("/subtitles/translate_embedded", cbV1.TranslateEmbeddedSub)
 		GroupV1.GET("/tasks", cbV1.ListTasks)
+		GroupV1.POST("/tasks/cleanup", cbV1.CleanupTasks)
 		GroupV1.DELETE("/tasks/:id", cbV1.DeleteTask)
 		GroupV1.POST("/tasks/:id/cancel", cbV1.CancelTask)
 		GroupV1.POST("/tasks/:id/compare", cbV1.TaskCompare)
