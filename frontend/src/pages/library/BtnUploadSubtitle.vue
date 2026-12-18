@@ -17,7 +17,7 @@
     </template>
   </q-btn>
 
-  <q-input v-show="false" type="file" ref="qFile" v-model="uploadFile" accept=".srt,.ass,.ssa,.sbv,.webvtt" />
+  <q-input v-show="false" type="file" ref="qFile" v-model="uploadFile" accept=".srt,.ass,.ssa" />
 </template>
 
 <script setup>
@@ -47,9 +47,14 @@ const handleUploadClick = () => {
 };
 
 const upload = async () => {
+  const file = uploadFile.value[0];
+  if (!/\.(srt|ass|ssa)$/i.test(file.name)) {
+    SystemMessage.error('仅支持 .srt / .ass / .ssa 字幕文件');
+    return;
+  }
   const formData = new FormData();
   formData.append('video_f_path', props.path);
-  formData.append('file', uploadFile.value[0]);
+  formData.append('file', file);
   isInQueue.value = true;
   const [, err] = await LibraryApi.uploadSubtitle(formData);
   if (err) {

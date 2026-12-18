@@ -74,6 +74,18 @@ func NewManualUploadSub2Local(log *logrus.Logger, saveSubHelper *save_sub_helper
 	return m
 }
 
+// CheckSubFileSupported 上传请求内同步校验字幕文件能否识别，避免入队后才异步失败
+func (m *ManualUploadSub2Local) CheckSubFileSupported(subFPath string) error {
+	bFind, _, err := m.subParserHub.DetermineFileTypeFromFile(subFPath)
+	if err != nil {
+		return err
+	}
+	if bFind == false {
+		return errors.New("仅支持 .srt / .ass / .ssa 字幕文件")
+	}
+	return nil
+}
+
 // Add 添加任务
 func (m *ManualUploadSub2Local) Add(job *Job) {
 

@@ -11,6 +11,7 @@ import (
 	"github.com/comozen/SubHUB/pkg/manual_upload_sub_2_local"
 
 	"github.com/comozen/SubHUB/pkg"
+	"github.com/comozen/SubHUB/pkg/sub_parser_hub"
 
 	mediaServerHelper "github.com/comozen/SubHUB/pkg/logic/media_server_helper"
 	"github.com/comozen/SubHUB/pkg/settings"
@@ -127,6 +128,10 @@ func (cb *ControllerBase) ManualUploadSubtitle2Local(c *gin.Context) {
 		cb.log.Errorln(err)
 		return
 	}
+	if !sub_parser_hub.IsSubExtWanted(file.Filename) {
+		err = fmt.Errorf("仅支持 .srt / .ass / .ssa 字幕文件")
+		return
+	}
 	basePath, err := pkg.GetManualSubUploadCacheFolder()
 	if err != nil {
 		err = fmt.Errorf("GetManualSubUploadCacheFolder failed, err: %v", err)
@@ -137,6 +142,10 @@ func (cb *ControllerBase) ManualUploadSubtitle2Local(c *gin.Context) {
 	if err = c.SaveUploadedFile(file, filename); err != nil {
 		err = fmt.Errorf("SaveUploadedFile failed, err: %v", err)
 		cb.log.Errorln(err)
+		return
+	}
+	if err = cb.downloader.ManualUploadSub2Local.CheckSubFileSupported(filename); err != nil {
+		_ = os.Remove(filename)
 		return
 	}
 

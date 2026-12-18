@@ -18,7 +18,7 @@
     v-model="inputFiles"
     @update:model-value="handleFileChange"
     multiple
-    accept=".srt,.ass,.ssa,.sbv,.webvtt"
+    accept=".srt,.ass,.ssa"
   />
 
   <q-dialog v-model="show" transition-show="slide-up" transition-hide="slide-down" @before-show="handleBeforeShow">
@@ -261,7 +261,7 @@ const addMapForm = (file) => {
 };
 
 const handleNewFileAdded = (file) => {
-  if (/\.srt|\.ass|\.ssa|\.sbv|\.webvtt/.test(file.name)) {
+  if (/\.(srt|ass|ssa)$/i.test(file.name)) {
     if (!uploadFiles.value.some((f) => f.name === file.name)) {
       uploadFiles.value.push(file);
       addMapForm(file);
