@@ -2,6 +2,9 @@ package v1
 
 import (
 	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
 
 	"github.com/comozen/SubHUB/pkg/library_watch"
 	"github.com/comozen/SubHUB/pkg/settings"
@@ -105,8 +108,9 @@ func (cb *ControllerBase) libraryWatchAvailable() (bool, string) {
 }
 
 // syncLibraryOnDirChange 目录监控触发的增量同步：重扫一级目录，主列表只增删有变化的条目，
-// 消失条目对应的字幕明细缓存一并清理
-func (cb *ControllerBase) syncLibraryOnDirChange() {
+// 消失条目对应的字幕明细缓存一并清理；剧集内分集的增删不会让剧集根目录进出主列表，
+// 所以按本轮变化的路径再定向失效一次剧集明细缓存
+func (cb *ControllerBase) syncLibraryOnDirChange(changedPaths []string) {
 
 	if cb.videoScanAndRefreshHelperLocker.Lock() == false {
 		cb.log.Warnln("目录监控触发同步，但媒体库扫描进行中，跳过本轮")
@@ -136,9 +140,28 @@ func (cb *ControllerBase) syncLibraryOnDirChange() {
 	for _, rootDirPath := range diff.RemovedSeries {
 		cb.videoListHelper.DeleteSeriesSubCache(rootDirPath)
 	}
+	cb.invalidateChangedSeriesCache(changedPaths, diff.Seasons)
 
 	if diff.Changed() {
 		cb.log.Infoln("目录监控同步完成, 新增电影/剧集:", len(diff.AddedMovies), len(diff.AddedSeries),
 			"移除电影/剧集:", len(diff.RemovedMovies), len(diff.RemovedSeries))
+	}
+}
+
+// invalidateChangedSeriesCache 变化路径落在哪部剧集根目录下，就让那部剧集的分集明细缓存失效，
+// 下次打开详情时重新扫盘和 ffprobe
+func (cb *ControllerBase) invalidateChangedSeriesCache(changedPaths []string, seasons []backend.SeasonInfoV2) {
+
+	for _, changedPath := range changedPaths {
+		cleanChanged := filepath.Clean(changedPath)
+		for _, season := range seasons {
+			cleanRoot := filepath.Clean(season.RootDirPath)
+			if cleanChanged == cleanRoot ||
+				strings.HasPrefix(cleanChanged, cleanRoot+string(os.PathSeparator)) {
+
+				cb.videoListHelper.DeleteSeriesSubCache(season.RootDirPath)
+				break
+			}
+		}
 	}
 }

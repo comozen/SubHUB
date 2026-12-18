@@ -2,6 +2,7 @@ package downloader
 
 import (
 	"path/filepath"
+	"reflect"
 
 	"github.com/comozen/SubHUB/pkg"
 	"github.com/comozen/SubHUB/pkg/path_helper"
@@ -256,6 +257,12 @@ func (d *Downloader) SetMovieAndSeasonInfoV2(mainList *backend2.NormalScanVideoR
 	}
 
 	movieInfos, seasonInfos := convertMainListToV2(mainList)
+	oldMovies, oldSeasons, err := d.readMainListFiles()
+	if err != nil {
+		d.log.Warningln("SetMovieAndSeasonInfoV2.readMainListFiles", err)
+		oldMovies, oldSeasons = nil, nil
+	}
+	movieInfos, seasonInfos = applyMainListSortKeys(oldMovies, oldSeasons, movieInfos, seasonInfos)
 
 	if mainList != nil && mainList.MoviesDirMap != nil {
 		err = strcut_json.ToFile(filepath.Join(cacheCenterFolder, "movie_main_list.json"), movieInfos)
@@ -288,11 +295,12 @@ func (d MainListDiff) Changed() bool {
 	return len(d.AddedMovies)+len(d.AddedSeries)+len(d.RemovedMovies)+len(d.RemovedSeries) > 0
 }
 
-// BuildMainListDiff 以旧主列表为基准应用最新扫描结果：保留旧顺序，新增追加在末尾
+// BuildMainListDiff 以旧主列表为基准比对最新扫描结果：新增/移除只用于清理对应的字幕明细缓存，
+// 列表条目与顺序直接取调用方按 sort_time 排好后的结果
 func BuildMainListDiff(oldMovies []backend2.MovieInfoV2, oldSeasons []backend2.SeasonInfoV2,
 	newMovies []backend2.MovieInfoV2, newSeasons []backend2.SeasonInfoV2) MainListDiff {
 
-	diff := MainListDiff{}
+	diff := MainListDiff{Movies: newMovies, Seasons: newSeasons}
 
 	newMovieSet := make(map[string]bool, len(newMovies))
 	for _, one := range newMovies {
@@ -303,13 +311,10 @@ func BuildMainListDiff(oldMovies []backend2.MovieInfoV2, oldSeasons []backend2.S
 		oldMovieSet[one.VideoFPath] = true
 		if newMovieSet[one.VideoFPath] == false {
 			diff.RemovedMovies = append(diff.RemovedMovies, one.VideoFPath)
-			continue
 		}
-		diff.Movies = append(diff.Movies, one)
 	}
 	for _, one := range newMovies {
 		if oldMovieSet[one.VideoFPath] == false {
-			diff.Movies = append(diff.Movies, one)
 			diff.AddedMovies = append(diff.AddedMovies, one.VideoFPath)
 		}
 	}
@@ -323,13 +328,10 @@ func BuildMainListDiff(oldMovies []backend2.MovieInfoV2, oldSeasons []backend2.S
 		oldSeasonSet[one.RootDirPath] = true
 		if newSeasonSet[one.RootDirPath] == false {
 			diff.RemovedSeries = append(diff.RemovedSeries, one.RootDirPath)
-			continue
 		}
-		diff.Seasons = append(diff.Seasons, one)
 	}
 	for _, one := range newSeasons {
 		if oldSeasonSet[one.RootDirPath] == false {
-			diff.Seasons = append(diff.Seasons, one)
 			diff.AddedSeries = append(diff.AddedSeries, one.RootDirPath)
 		}
 	}
@@ -337,7 +339,7 @@ func BuildMainListDiff(oldMovies []backend2.MovieInfoV2, oldSeasons []backend2.S
 	return diff
 }
 
-// SyncMainListV2 按最新扫描结果增量更新主列表缓存，没有变化时不写文件。
+// SyncMainListV2 按最新扫描结果增量更新主列表缓存，缓存内容没有变化时不写文件。
 // 扫描结果里某类目录为 nil 时（没配置该路径）保留该类旧条目，不当作全部删除。
 func (d *Downloader) SyncMainListV2(mainList *backend2.NormalScanVideoResult) (MainListDiff, error) {
 
@@ -357,9 +359,10 @@ func (d *Downloader) SyncMainListV2(mainList *backend2.NormalScanVideoResult) (M
 	if mainList != nil && mainList.SeriesDirMap != nil {
 		newSeasons = scannedSeasons
 	}
+	newMovies, newSeasons = applyMainListSortKeys(oldMovies, oldSeasons, newMovies, newSeasons)
 
 	diff := BuildMainListDiff(oldMovies, oldSeasons, newMovies, newSeasons)
-	if diff.Changed() == false {
+	if reflect.DeepEqual(oldMovies, diff.Movies) && reflect.DeepEqual(oldSeasons, diff.Seasons) {
 		return diff, nil
 	}
 
@@ -455,7 +458,21 @@ func (d *Downloader) AppendMovieToMainList(info backend2.MovieInfoV2) (bool, err
 			return false, nil
 		}
 	}
-	movieInfos = append(movieInfos, info)
+
+	// 首次入库记下排序键，按 sort_time 倒序插入，不追加到末尾
+	info.SortTime = movieSortTime(info.VideoFPath, info.MainRootDirFPath)
+	insertAt := len(movieInfos)
+	for i, one := range movieInfos {
+		if one.SortTime < info.SortTime {
+			insertAt = i
+			break
+		}
+	}
+	inserted := make([]backend2.MovieInfoV2, 0, len(movieInfos)+1)
+	inserted = append(inserted, movieInfos[:insertAt]...)
+	inserted = append(inserted, info)
+	inserted = append(inserted, movieInfos[insertAt:]...)
+	movieInfos = inserted
 
 	cacheCenterFolder, err := pkg.GetRootCacheCenterFolder()
 	if err != nil {
@@ -483,7 +500,25 @@ func (d *Downloader) AppendSeriesToMainList(info backend2.SeasonInfoV2) (bool, e
 			return false, nil
 		}
 	}
-	seasonInfos = append(seasonInfos, info)
+
+	// 首次入库记下排序键（取已有季目录里最新的时间），按 sort_time 倒序插入，不追加到末尾
+	info.SeasonDirs = listSeasonDirs(info.RootDirPath)
+	info.SortTime = latestSeasonModTime(info.RootDirPath, info.SeasonDirs)
+	if info.SortTime == 0 {
+		info.SortTime = statModTimeNano(info.RootDirPath)
+	}
+	insertAt := len(seasonInfos)
+	for i, one := range seasonInfos {
+		if one.SortTime < info.SortTime {
+			insertAt = i
+			break
+		}
+	}
+	inserted := make([]backend2.SeasonInfoV2, 0, len(seasonInfos)+1)
+	inserted = append(inserted, seasonInfos[:insertAt]...)
+	inserted = append(inserted, info)
+	inserted = append(inserted, seasonInfos[insertAt:]...)
+	seasonInfos = inserted
 
 	cacheCenterFolder, err := pkg.GetRootCacheCenterFolder()
 	if err != nil {

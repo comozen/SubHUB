@@ -14,6 +14,7 @@ type MovieInfoV2 struct {
 	Name             string `json:"name"`
 	MainRootDirFPath string `json:"main_root_dir_f_path"` // x:\电影
 	VideoFPath       string `json:"video_f_path"`         // x:\电影\壮志凌云\壮志凌云.mp4
+	SortTime         int64  `json:"sort_time"`            // 排序键：首次入库时记下的目录时间，之后不再刷新
 	// 列表接口只读缓存下发，缓存未命中时这两个字段不下发，前端据此回退到单卡接口
 	PosterUrl      *string       `json:"poster_url,omitempty"`       // 空串表示确认没有海报
 	PosterThumbUrl *string       `json:"poster_thumb_url,omitempty"` // 卡片封面用的缩略图

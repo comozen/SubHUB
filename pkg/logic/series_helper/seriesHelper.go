@@ -1,11 +1,8 @@
 package series_helper
 
 import (
-	"io/fs"
 	"path/filepath"
-	"sort"
 
-	"github.com/comozen/SubHUB/pkg"
 	"github.com/comozen/SubHUB/pkg/search"
 
 	"github.com/emirpasic/gods/maps/treemap"
@@ -52,37 +49,10 @@ func GetSeriesList(log *logrus.Logger, dir string) ([]string, error) {
 		return nil, err
 	}
 
-	// 与电影列表同口径：最近更新的剧集排前面（按目录内最新一集视频的修改时间倒序）
-	modTimes := make(map[string]int64, len(tvNFOs))
 	seriesDirList := make([]string, 0, len(tvNFOs))
 	for _, tvNfo := range tvNFOs {
-		oneSeriesDir := filepath.Dir(tvNfo)
-		seriesDirList = append(seriesDirList, oneSeriesDir)
-		modTimes[oneSeriesDir] = latestVideoModTime(oneSeriesDir)
+		seriesDirList = append(seriesDirList, filepath.Dir(tvNfo))
 	}
-	sort.SliceStable(seriesDirList, func(i, j int) bool {
-		return modTimes[seriesDirList[i]] > modTimes[seriesDirList[j]]
-	})
 
 	return seriesDirList, err
-}
-
-// latestVideoModTime 返回目录内最新一集视频文件的修改时间，没有视频文件时为 0
-func latestVideoModTime(rootDir string) int64 {
-
-	var latest int64
-	_ = filepath.WalkDir(rootDir, func(path string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || pkg.IsWantedVideoExtDef(d.Name()) == false {
-			return nil
-		}
-		info, infoErr := d.Info()
-		if infoErr != nil {
-			return nil
-		}
-		if ts := info.ModTime().UnixNano(); ts > latest {
-			latest = ts
-		}
-		return nil
-	})
-	return latest
 }

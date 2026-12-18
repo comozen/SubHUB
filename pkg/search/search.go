@@ -15,7 +15,6 @@ import (
 
 	"github.com/comozen/SubHUB/pkg/decode"
 	"github.com/comozen/SubHUB/pkg/filter"
-	"github.com/comozen/SubHUB/pkg/sort_things"
 	"github.com/emirpasic/gods/maps/treemap"
 	PTN "github.com/middelink/go-parse-torrent-name"
 	"github.com/sirupsen/logrus"
@@ -75,18 +74,6 @@ func MatchedVideoFileFromDirs(l *logrus.Logger, dirs []string) (*treemap.Map, er
 			fileFullPathMap.Put(dir, value)
 		}
 	}
-
-	fileFullPathMap.Each(func(seriesRootPathName interface{}, seriesNames interface{}) {
-
-		oneSeriesRootPathName := seriesRootPathName.(string)
-		fileFullPathList := seriesNames.([]string)
-		// 排序，从最新的到最早的
-		fileFullPathList = sort_things.SortByModTime(fileFullPathList)
-		for _, s := range fileFullPathList {
-			l.Debugln(s)
-		}
-		fileFullPathMap.Put(oneSeriesRootPathName, fileFullPathList)
-	})
 
 	return fileFullPathMap, nil
 }

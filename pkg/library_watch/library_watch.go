@@ -20,10 +20,11 @@ const maxWatchDirs = 20000
 type Watcher struct {
 	log      *logrus.Logger
 	fs       *fsnotify.Watcher
-	onChange func()
+	onChange func(changedPaths []string)
 
 	mu        sync.Mutex
 	timer     *time.Timer
+	changed   []string
 	closeOnce sync.Once
 }
 
@@ -47,10 +48,11 @@ func CheckPaths(moviePaths, seriesPaths []string) CheckResult {
 	return result
 }
 
-// Start 监听媒体根目录树下的增删改，变化在 debounce 后回调 onChange。
+// Start 监听媒体根目录树下的增删改，变化在 debounce 后回调 onChange，
+// 并带上这一轮 debounce 内发生变化的路径，调用方据此定向失效缓存。
 // 网络挂载（SMB/NFS 等）收不到可靠的文件系统事件，这类路径会被跳过；
 // 全部路径都被跳过时返回 nil，调用方按"手动更新媒体库"处理即可。
-func Start(log *logrus.Logger, moviePaths, seriesPaths []string, onChange func()) *Watcher {
+func Start(log *logrus.Logger, moviePaths, seriesPaths []string, onChange func(changedPaths []string)) *Watcher {
 
 	check := CheckPaths(moviePaths, seriesPaths)
 	for _, root := range check.Skipped {
@@ -139,6 +141,11 @@ func (w *Watcher) handle(ev fsnotify.Event) {
 			}
 		}
 	}
+
+	w.mu.Lock()
+	w.changed = append(w.changed, ev.Name)
+	w.mu.Unlock()
+
 	w.schedule()
 }
 
@@ -157,9 +164,11 @@ func (w *Watcher) fire() {
 
 	w.mu.Lock()
 	w.timer = nil
+	changed := w.changed
+	w.changed = nil
 	w.mu.Unlock()
 
-	w.onChange()
+	w.onChange(changed)
 }
 
 // walkAdd 递归把 root 下所有已存在的目录加入监听；单个目录失败只记录不中断
