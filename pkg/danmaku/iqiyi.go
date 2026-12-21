@@ -834,6 +834,9 @@ func (s *IqiyiSource) iqiyiFetchSegment(ctx context.Context, tvID, s1, s2 string
 		return nil, fmt.Errorf("iqiyi decompress: %w", err)
 	}
 
+	// 昵称里出现过 &#0; 这类非法字符引用，Go 严格解析会整段报错，必须先剔除
+	xmlData = iqiyiStripIllegalCharRefs(xmlData)
+
 	var doc iqiyiCommentDocument
 	if err := xml.Unmarshal(xmlData, &doc); err != nil {
 		// 尝试清理非法 XML 字符后重试
@@ -879,14 +882,38 @@ func iqiyiDecompress(data []byte) ([]byte, error) {
 func iqiyiSanitizeXML(data []byte) []byte {
 	var buf bytes.Buffer
 	for _, r := range string(data) {
-		if r == 0x9 || r == 0xA || r == 0xD ||
-			(r >= 0x20 && r <= 0xD7FF) ||
-			(r >= 0xE000 && r <= 0xFFFD) ||
-			(r >= 0x10000 && r <= 0x10FFFF) {
+		if iqiyiIsXMLChar(r) {
 			buf.WriteRune(r)
 		}
 	}
 	return buf.Bytes()
+}
+
+var iqiyiCharRefRe = regexp.MustCompile(`&#([xX]?[0-9a-fA-F]*);`)
+
+// iqiyiStripIllegalCharRefs 移除指向 XML 非法字符的数值引用。
+// Go 的 xml 解析器会把 &#0; 还原成 NUL 后整段报错，Strict=false 也拦不住。
+func iqiyiStripIllegalCharRefs(data []byte) []byte {
+	return iqiyiCharRefRe.ReplaceAllFunc(data, func(m []byte) []byte {
+		body := string(m[2 : len(m)-1])
+		base := 10
+		if len(body) > 0 && (body[0] == 'x' || body[0] == 'X') {
+			base = 16
+			body = body[1:]
+		}
+		n, err := strconv.ParseUint(body, base, 64)
+		if err != nil || n > 0x10FFFF || !iqiyiIsXMLChar(rune(n)) {
+			return nil
+		}
+		return m
+	})
+}
+
+func iqiyiIsXMLChar(r rune) bool {
+	return r == 0x9 || r == 0xA || r == 0xD ||
+		(r >= 0x20 && r <= 0xD7FF) ||
+		(r >= 0xE000 && r <= 0xFFFD) ||
+		(r >= 0x10000 && r <= 0x10FFFF)
 }
 
 // iqiyiExtractToNumber 照插件 ExtractToNumber：step=ceil(count/limit)，均匀抽样
