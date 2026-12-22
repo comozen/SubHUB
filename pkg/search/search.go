@@ -22,15 +22,33 @@ import (
 
 // parseSeasonAndEpisode 解析一集视频的季和集信息，解析不出来返回 -1, -1
 func parseSeasonAndEpisode(oneEpsFPath string) (int, int) {
-	oneSeriesEpisode, err := decode.GetVideoNfoInfo4OneSeriesEpisode(oneEpsFPath)
-	if err == nil {
-		return oneSeriesEpisode.Season, oneSeriesEpisode.Episode
+
+	season, episode := 0, 0
+	if oneSeriesEpisode, err := decode.GetVideoNfoInfo4OneSeriesEpisode(oneEpsFPath); err == nil {
+		season, episode = oneSeriesEpisode.Season, oneSeriesEpisode.Episode
 	}
-	parse, err := PTN.Parse(oneEpsFPath)
-	if err != nil || parse == nil {
+	// nfo 缺失或字段不全时，用文件名补齐缺的哪一边
+	if season == 0 || episode == 0 {
+		if parse, err := PTN.Parse(oneEpsFPath); err == nil && parse != nil {
+			if season == 0 {
+				season = parse.Season
+			}
+			if episode == 0 {
+				episode = parse.Episode
+			}
+		}
+	}
+	// 文件名只写了集号（E01 这类）时，季号从父目录的季目录名兜底
+	if season == 0 {
+		if fromDir, ok := pkg.SeasonFromDirName(filepath.Base(filepath.Dir(oneEpsFPath))); ok {
+			season = fromDir
+		}
+	}
+	if season <= 0 || episode <= 0 {
 		return -1, -1
 	}
-	return parse.Season, parse.Episode
+
+	return season, episode
 }
 
 // VideoNameSearchKeywordMaker 拼接视频搜索的 title 和 年份

@@ -17,6 +17,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
@@ -158,6 +159,24 @@ func GetEpisodeKeyName(season, eps int, zerofill ...bool) string {
 	} else {
 		return fmt.Sprintf("S%02dE%02d", season, eps)
 	}
+}
+
+// 季目录名：Season 1、S 1、S01、第1季 这类自然数写法
+var seasonDirNameRegexp = regexp.MustCompile(`(?i)^(?:season\s*|s\s*|第\s*)([0-9]+)\s*季?$`)
+
+// SeasonFromDirName 从季目录名解析季号，不是季目录时第二个返回值为 false
+func SeasonFromDirName(dirName string) (int, bool) {
+
+	matches := seasonDirNameRegexp.FindStringSubmatch(dirName)
+	if matches == nil {
+		return 0, false
+	}
+	season, err := strconv.Atoi(matches[1])
+	if err != nil {
+		return 0, false
+	}
+
+	return season, true
 }
 
 // CopyFile copies a single file from src to dst

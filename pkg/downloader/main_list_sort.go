@@ -3,13 +3,11 @@ package downloader
 import (
 	"os"
 	"path/filepath"
-	"regexp"
 	"sort"
 
+	"github.com/comozen/SubHUB/pkg"
 	backend2 "github.com/comozen/SubHUB/pkg/types/backend"
 )
-
-var seasonDirNameRegexp = regexp.MustCompile(`(?i)^season\s*\d+$`)
 
 // applyMainListSortKeys 主列表排序键：沿用缓存里已记的 sort_time，只给首次出现的目录
 // （新电影、新剧集、新增的季目录）补记一次当前时间，之后目录里文件怎么变都不再刷新，
@@ -76,7 +74,7 @@ func movieSortTime(videoFPath, mainRootDirFPath string) int64 {
 	return statModTimeNano(dirPath)
 }
 
-// listSeasonDirs 剧集根目录下的 Season x 季目录名，按名字排序保证结果稳定
+// listSeasonDirs 剧集根目录下的季目录名，按名字排序保证结果稳定
 func listSeasonDirs(rootDirPath string) []string {
 
 	entries, err := os.ReadDir(rootDirPath)
@@ -88,7 +86,7 @@ func listSeasonDirs(rootDirPath string) []string {
 		if one.IsDir() == false {
 			continue
 		}
-		if seasonDirNameRegexp.MatchString(one.Name()) {
+		if _, ok := pkg.SeasonFromDirName(one.Name()); ok {
 			dirNames = append(dirNames, one.Name())
 		}
 	}

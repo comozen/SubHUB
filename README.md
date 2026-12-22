@@ -71,6 +71,51 @@
 
 - `POST /api/v1/add-event`（旧路径 `add-job` 保留兼容）、`GET /api/v1/job-status`，用设置里的 API Key 鉴权；`job-status` 只回执，没有任务队列
 
+## 媒体库目录与命名要求
+
+SubHUB 按「配置的媒体根目录」区分电影与剧集，不看目录层级，所以根目录下可以再分二级分类（国产电影、外语电影、动画电影等）。但每个条目必须有自己的独立目录：
+
+```text
+<电影根>/[分类/]标题 (年份)/标题[.part][.resourceType][.videoFormat][.audioCodec]-releaseGroup.ext
+<剧集根>/[分类/]标题 (年份)/Season N/标题.SxxExx[.part][.resourceType][.videoFormat]-releaseGroup.ext
+```
+
+| 硬性要求 | 不满足的后果 |
+| --- | --- |
+| 每部电影一个独立目录，视频不能直接平铺在媒体根或分类目录下 | 卡片名、排序时间、海报都取视频所在目录，平铺会让整类电影同名、同图、同排序时间，同目录多个 `.nfo` 还可能取错元数据 |
+| 剧集目录里必须有 `tvshow.nfo` | 剧集靠它定位，整部剧不会出现在媒体库，入库事件也会跳过 |
+| 单集要有与视频同名的 `.nfo`（内含 season / episode）；没有 nfo 时文件名要带集号（`S01E01`，或 `E` 加两位以上数字，季号取自季目录名 `Season 1` / `S 1` / `第1季`） | 季集号解析不出的分集会被跳过，日志里是 `Skip UnParse Video` |
+| 季目录名用自然数写法（`Season 1` / `S 1` / `第1季`） | 解析季号与排序都只认这三种写法，纯数字、中文数字或带后缀的目录名不算季目录 |
+| 电影根与剧集根不能互相嵌套，也不能互为前缀（如 `/media/Movie` 与 `/media/Movies`） | 路径归属按前缀匹配且电影根优先，嵌套或前缀重叠会判错类型 |
+| 分类目录里不要直接放视频文件，也不要放 `tvshow.nfo` | 前者会被当成一部电影，后者会把整个分类当成一部剧 |
+
+季集号的解析顺序：先读与视频同名的 `.nfo`，nfo 缺失或字段不全时用文件名补齐，季号仍为 0 时取父目录的季目录名（`Season 1`、`S 1`、`第1季` 这类自然数写法）。所以每集都有同名 nfo 时，文件名写 `S01E01` 还是 `E01` 都不影响识别。
+
+外挂字幕的文件名必须以对应视频的文件名（去掉扩展名）开头，后面再接语言等后缀：
+
+```text
+标题.S01E01.1080p.WEB-DL.x264-Group.mkv
+标题.S01E01.1080p.WEB-DL.x264-Group.zh.srt
+```
+
+### MoviePilot 命名模板
+
+本项目是 MoviePilot 的配套服务，按 MoviePilot 默认模板落盘即满足以上全部要求。
+
+电影：
+
+```text
+{{title}}{% if year %} ({{year}}){% endif %}/{{title}}{% if part %}.{{part}}{% endif %}{% if resourceType %}.{{resourceType}}{% endif %}{% if videoFormat %}.{{videoFormat}}{% endif %}{% if audioCodec %}.{{audioCodec}}{% endif %}{% if releaseGroup %}-{{releaseGroup}}{% endif %}{{fileExt}}
+```
+
+剧集：
+
+```text
+{{title}}{% if year %} ({{year}}){% endif %}/Season {{season}}/{{title}}.{{season_episode}}{% if part %}.{{part}}{% endif %}{% if resourceType %}.{{resourceType}}{% endif %}{% if videoFormat %}.{{videoFormat}}{% endif %}{% if releaseGroup %}-{{releaseGroup}}{% endif %}{{fileExt}}
+```
+
+带 `{{part}}` 时同一部电影（或同一集）会有多个视频文件，它们各自是一条条目，列表里会出现同名卡片。
+
 ## Docker 部署
 
 镜像：
