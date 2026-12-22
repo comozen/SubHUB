@@ -223,9 +223,6 @@ func (s *Settings) ensureDefaults() {
 		if s.AiSettings.BatchSize <= 0 {
 			s.AiSettings.BatchSize = DefaultAiBatchSize
 		}
-		if s.AiSettings.Temperature <= 0 {
-			s.AiSettings.Temperature = DefaultAiTemperature
-		}
 	}
 	if s.Danmaku == nil {
 		s.Danmaku = NewDanmakuSettings()

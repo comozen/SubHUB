@@ -65,6 +65,11 @@
               <span>已终止</span>
             </div>
 
+            <div v-else-if="task.status === 'skipped'" class="task-list__status task-list__status--skipped">
+              <q-icon name="info_outline" size="16px" />
+              <span>{{ task.result_message || '未落盘' }}</span>
+            </div>
+
             <div v-else-if="isTranslate(task)" class="task-list__status">
               <q-btn
                 class="csf-btn-soft"
@@ -758,6 +763,10 @@ onBeforeUnmount(() => {
 
 .task-list__status--done {
   color: var(--csf-success-text);
+}
+
+.task-list__status--skipped {
+  color: var(--csf-warning-text);
 }
 
 /* 窄屏：操作区从右侧 230px 改成整行下移 */

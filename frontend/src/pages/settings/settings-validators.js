@@ -171,14 +171,6 @@ const validators = [
     label: 'AI 批大小',
     check: (s) => positiveInt(s.ai_settings.batch_size),
   },
-  {
-    tab: 'ai',
-    label: 'AI 采样温度',
-    check: (s) => {
-      const val = s.ai_settings.temperature;
-      return (typeof val === 'number' && val > 0 && val <= 2) || '需要大于 0 且不超过 2';
-    },
-  },
 ];
 
 /**

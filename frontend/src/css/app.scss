@@ -945,9 +945,9 @@ a {
   grid-template-columns: var(--csf-field-label-width) minmax(0, 1fr) auto;
 }
 
-/* 输入框底部预留了校验提示空间，顶对齐才能和可见输入框齐平 */
+/* 操作按钮与控件垂直居中 */
 .csf-field-row__action {
-  align-self: start;
+  align-self: center;
   justify-self: end;
 }
 

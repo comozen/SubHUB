@@ -43,13 +43,12 @@ func (u Usage) Add(other Usage) Usage {
 
 // LLMClient 翻译与评测共用的对话客户端
 type LLMClient struct {
-	Provider    string
-	BaseUrl     string
-	APIKey      string
-	Model       string
-	ProxyUrl    string
-	Temperature float64
-	MaxTokens   int
+	Provider  string
+	BaseUrl   string
+	APIKey    string
+	Model     string
+	ProxyUrl  string
+	MaxTokens int
 }
 
 type chatMessage struct {
@@ -76,9 +75,6 @@ func (c *LLMClient) chatCompletions(ctx context.Context, system, user string, sp
 			{Role: "system", Content: system},
 			{Role: "user", Content: user},
 		},
-	}
-	if spec.SupportsTemperature {
-		payload["temperature"] = c.Temperature
 	}
 	if c.MaxTokens > 0 {
 		payload[spec.MaxTokensField] = c.MaxTokens
@@ -117,9 +113,6 @@ func (c *LLMClient) chatMessages(ctx context.Context, system, user string, spec 
 		spec.MaxTokensField: maxTokens,
 		"system":            system,
 		"messages":          []chatMessage{{Role: "user", Content: user}},
-	}
-	if spec.SupportsTemperature {
-		payload["temperature"] = c.Temperature
 	}
 
 	body, err := c.post(ctx, spec.Path, payload, spec.AuthHeaders(c.APIKey))
@@ -295,9 +288,6 @@ func (c *LLMClient) chatStream(ctx context.Context, system, user string, spec pr
 		},
 		"stream":         true,
 		"stream_options": map[string]interface{}{"include_usage": true},
-	}
-	if spec.SupportsTemperature {
-		payload["temperature"] = c.Temperature
 	}
 	if c.MaxTokens > 0 {
 		payload[spec.MaxTokensField] = c.MaxTokens

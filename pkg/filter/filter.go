@@ -8,6 +8,9 @@ import (
 	"github.com/sirupsen/logrus"
 )
 
+// MinListFileSize 字幕列表过滤的最小体积，见 #558
+const MinListFileSize = 1000
+
 func SkipFileInfo(l *logrus.Logger, curFile os.DirEntry, fileFullPath string) bool {
 
 	if curFile.IsDir() == true {
@@ -34,7 +37,7 @@ func SkipFileInfo(l *logrus.Logger, curFile os.DirEntry, fileFullPath string) bo
 	}
 
 	// 软链接问题 #558
-	if fi.Size() < 1000 {
+	if fi.Size() < MinListFileSize {
 
 		fileInfo, err := os.Lstat(fileFullPath)
 		if err != nil {

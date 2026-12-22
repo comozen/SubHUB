@@ -69,17 +69,6 @@
           :rules="[(val) => (Number.isInteger(val) && val > 0) || '必须是正整数']"
         />
       </settings-field>
-
-      <settings-field label="Temperature" hint="控制翻译发散程度，0.1 到 0.3 之间比较合适。">
-        <q-input
-          v-model.number="form.temperature"
-          type="number"
-          standout
-          dense
-          step="0.1"
-          :rules="[(val) => (typeof val === 'number' && val > 0 && val <= 2) || '需要大于 0 且不超过 2']"
-        />
-      </settings-field>
     </template>
   </div>
 </template>

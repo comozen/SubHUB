@@ -16,6 +16,7 @@ import (
 	"github.com/comozen/SubHUB/pkg"
 	"github.com/comozen/SubHUB/pkg/danmaku"
 	"github.com/comozen/SubHUB/pkg/decode"
+	"github.com/comozen/SubHUB/pkg/filter"
 	"github.com/comozen/SubHUB/pkg/settings"
 	"github.com/comozen/SubHUB/pkg/taskqueue"
 	"github.com/gin-gonic/gin"
@@ -270,6 +271,17 @@ func (cb *ControllerBase) runDanmakuDownload(recordID uint, providerID, candidat
 		dao.GetDb().Model(&models.TaskRecord{}).Where("id = ?", recordID).Updates(map[string]interface{}{
 			"status": models.TaskStatusFailed, "error_message": err.Error(),
 		})
+		return
+	}
+
+	// 条目过少时生成的 ASS 小于列表过滤线，写了也看不到，直接不落盘
+	if len(assData) < filter.MinListFileSize {
+		dao.GetDb().Model(&models.TaskRecord{}).Where("id = ?", recordID).Updates(map[string]interface{}{
+			"status": models.TaskStatusSkipped, "error_message": "",
+			"result_message": fmt.Sprintf("条目过少未落盘（仅 %d 条）", len(result.Items)),
+		})
+		cb.log.Warnf("DanmakuDownload id=%d site=%s ep=%s: %d items, ass %d bytes, skip write",
+			recordID, providerID, episodeID, len(result.Items), len(assData))
 		return
 	}
 

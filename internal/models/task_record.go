@@ -30,7 +30,7 @@ type TaskRecord struct {
 	SourceSubContent string
 
 	// 执行状态
-	Status       string // pending / running / done / failed / cancelled
+	Status       string // pending / running / done / failed / cancelled / skipped
 	Stage        string // exporting / analyzing / translating / writing / done
 	TotalCues    int
 	DoneCues     int
@@ -56,6 +56,8 @@ const (
 	TaskStatusDone      = "done"
 	TaskStatusFailed    = "failed"
 	TaskStatusCancelled = "cancelled"
+	// TaskStatusSkipped 拿到了结果但不产出文件，例如弹幕条目过少
+	TaskStatusSkipped = "skipped"
 )
 
 const (

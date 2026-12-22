@@ -20,7 +20,14 @@
           <div class="csf-field-row__hint">重新生成后旧密钥立即失效。</div>
         </div>
         <div class="csf-field-row__control">
-          <q-input v-model="form.api_key_settings.key" standout dense :rules="[(val) => !!val || '不能为空']" readonly>
+          <q-input
+            v-model="form.api_key_settings.key"
+            standout
+            dense
+            hide-bottom-space
+            :rules="[(val) => !!val || '不能为空']"
+            readonly
+          >
             <template #append>
               <copy-to-clipboard-btn v-if="form.api_key_settings.key" :text="form.api_key_settings.key" size="sm" />
             </template>

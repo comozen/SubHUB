@@ -58,24 +58,22 @@ func main() {
 	}
 
 	translator := &translate_eval.LLMClient{
-		Provider:    *provider,
-		BaseUrl:     *baseUrl,
-		APIKey:      *apiKey,
-		Model:       *model,
-		ProxyUrl:    *proxyUrl,
-		Temperature: 0.2,
-		MaxTokens:   *maxTokens,
+		Provider:  *provider,
+		BaseUrl:   *baseUrl,
+		APIKey:    *apiKey,
+		Model:     *model,
+		ProxyUrl:  *proxyUrl,
+		MaxTokens: *maxTokens,
 	}
 
 	var judge *translate_eval.LLMClient
 	if *judgeProvider != "" && *judgeBaseUrl != "" && *judgeModel != "" {
 		judge = &translate_eval.LLMClient{
-			Provider:    *judgeProvider,
-			BaseUrl:     *judgeBaseUrl,
-			APIKey:      *judgeApiKey,
-			Model:       *judgeModel,
-			ProxyUrl:    *proxyUrl,
-			Temperature: 0,
+			Provider: *judgeProvider,
+			BaseUrl:  *judgeBaseUrl,
+			APIKey:   *judgeApiKey,
+			Model:    *judgeModel,
+			ProxyUrl: *proxyUrl,
 		}
 	}
 

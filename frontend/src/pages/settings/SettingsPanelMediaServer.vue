@@ -5,9 +5,17 @@
     </settings-field>
 
     <template v-if="form.enable">
-      <settings-field label="服务类型">
-        <q-select v-model="form.kind" :options="kindOptions" standout dense emit-value map-options />
-      </settings-field>
+      <div class="csf-field-row csf-field-row--action">
+        <div class="csf-field-row__label">
+          <div class="csf-field-row__title">服务类型</div>
+        </div>
+        <div class="csf-field-row__control">
+          <q-select v-model="form.kind" :options="kindOptions" standout dense emit-value map-options />
+        </div>
+        <div class="csf-field-row__action">
+          <btn-check-media-server />
+        </div>
+      </div>
 
       <settings-field :label="kindName + ' 内网地址'">
         <q-input
@@ -24,16 +32,6 @@
       <settings-field label="API key" :hint="isJellyfin ? '在 Jellyfin 控制台 → API 密钥中创建' : ''">
         <q-input v-model="form.api_key" standout dense :rules="[(val) => (form.enable && !!val) || '不能为空']" />
       </settings-field>
-
-      <div class="csf-field-row">
-        <div class="csf-field-row__label">
-          <div class="csf-field-row__title">连接测试</div>
-          <div class="csf-field-row__hint">验证地址与 API key 是否可用</div>
-        </div>
-        <div class="csf-field-row__control csf-field-row__control--inline">
-          <btn-check-media-server />
-        </div>
-      </div>
 
       <settings-field label="单次最多拉取条目数">
         <q-input

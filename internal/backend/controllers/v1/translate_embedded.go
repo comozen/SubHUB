@@ -114,13 +114,12 @@ func (cb *ControllerBase) acceptTranslate(videoFPath string, streamIndex int, ou
 	}
 
 	client := &translate_eval.LLMClient{
-		Provider:    aiSettings.Provider,
-		BaseUrl:     aiSettings.BaseUrl,
-		APIKey:      aiSettings.APIKey,
-		Model:       aiSettings.Model,
-		ProxyUrl:    local_http_proxy_server.GetProxyUrl(),
-		Temperature: aiSettings.Temperature,
-		MaxTokens:   aiSettings.MaxTokens,
+		Provider:  aiSettings.Provider,
+		BaseUrl:   aiSettings.BaseUrl,
+		APIKey:    aiSettings.APIKey,
+		Model:     aiSettings.Model,
+		ProxyUrl:  local_http_proxy_server.GetProxyUrl(),
+		MaxTokens: aiSettings.MaxTokens,
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())
