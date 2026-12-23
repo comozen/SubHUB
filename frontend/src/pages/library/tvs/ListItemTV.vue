@@ -3,10 +3,35 @@
     <div class="tv-card__cover">
       <div v-if="!posterUrl" class="tv-card__cover-placeholder"></div>
       <q-img v-else :src="getUrl(posterUrl)" class="tv-card__image" no-spinner fit="cover" />
+
+      <div v-if="capsules.length > 0" class="tv-card__capsules">
+        <span
+          v-for="capsule in capsules"
+          :key="capsule.key"
+          class="csf-drawer-group__pill"
+          :class="`csf-drawer-group__pill--${capsule.key}`"
+        >
+          {{ capsule.label }}
+          <q-icon v-if="capsule.missing" name="error" class="tv-card__capsule-missing-icon" />
+        </span>
+      </div>
     </div>
 
     <div class="tv-card__body">
       <div class="tv-card__title text-ellipsis-line-2" :title="data.name">{{ data.name }}</div>
+
+      <!-- 移动端行卡海报太窄放不下遮罩胶囊，改到标题下方内联展示 -->
+      <div v-if="capsules.length > 0" class="tv-card__capsules-inline">
+        <span
+          v-for="capsule in capsules"
+          :key="capsule.key"
+          class="csf-drawer-group__pill"
+          :class="`csf-drawer-group__pill--${capsule.key}`"
+        >
+          {{ capsule.label }}
+          <q-icon v-if="capsule.missing" name="error" class="tv-card__capsule-missing-icon" />
+        </span>
+      </div>
 
       <div class="tv-card__footer">
         <div class="tv-card__meta">
@@ -47,13 +72,14 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useQuasar } from 'quasar';
 import DialogTVDetail from 'pages/library/tvs/DialogTVDetail';
 import BtnUploadMultipleForTv from 'pages/library/tvs/BtnUploadMultipleForTv';
 import BtnDialogSearchSubtitle from 'pages/library/BtnDialogSearchSubtitle';
 import LibraryApi from 'src/api/LibraryApi';
-import { cardCacheWarming, getUrl } from 'pages/library/use-library';
+import { cardCacheWarming, getUrl, libraryListVersion, subtitleUploadList } from 'pages/library/use-library';
+import { subtitleCapsules } from 'src/utils/subtitle';
 
 const props = defineProps({
   data: Object,
@@ -116,6 +142,35 @@ const posterUrl = computed(() => {
   return posterInfo.value?.thumb_url || posterInfo.value?.url || '';
 });
 
+// 明细拉回来后以明细为准（删除或上传后立即反映），否则用列表下发的跨集字幕标记
+const cardFlags = computed(() => detailInfo.value?.sub_flags ?? props.data.sub_flags ?? {});
+const capsules = computed(() => subtitleCapsules(cardFlags.value));
+
+const hasEpisodeInUploadList = (list) =>
+  list.some((job) => detailInfo.value?.one_video_info?.some((item) => item.video_f_path === job.video_f_path));
+
+// 主列表重新拉取（如更新媒体库完成）后旧的明细作废；有列表标记时不用再逐卡请求
+watch(libraryListVersion, () => {
+  detailInfo.value = null;
+  if (cardCacheWarming.value) {
+    return;
+  }
+  // 预热结束后的最后一次重拉里仍然缺字段的卡片，在这里补回退请求
+  if (props.data.poster_url === undefined) {
+    getPosterInfo();
+  }
+  if (props.data.sub_flags === undefined) {
+    getDetailInfo();
+  }
+});
+
+watch(subtitleUploadList, (val, oldVal) => {
+  const prev = oldVal ?? [];
+  if (hasEpisodeInUploadList(val) !== hasEpisodeInUploadList(prev)) {
+    getDetailInfo();
+  }
+});
+
 onMounted(() => {
   // 预热中就等列表重拉，不做逐卡回退；预热已完成却仍缺字段，才回退单卡接口
   if (cardCacheWarming.value) {
@@ -123,6 +178,9 @@ onMounted(() => {
   }
   if (props.data.poster_url === undefined) {
     getPosterInfo();
+  }
+  if (props.data.sub_flags === undefined) {
+    getDetailInfo();
   }
 });
 
@@ -148,7 +206,7 @@ onBeforeUnmount(() => {
   border-color: var(--csf-primary-ring);
 }
 
-/* 封面容器：为左上角胶囊预留 padding */
+/* 封面容器：与电影卡片一致，胶囊叠在封面左下角 */
 .tv-card__cover {
   position: relative;
   padding: 8px;
@@ -160,6 +218,30 @@ onBeforeUnmount(() => {
   height: 240px;
   border-radius: var(--csf-radius-sm);
   background: linear-gradient(180deg, var(--csf-bg-muted) 0%, var(--csf-bg-sunken) 100%);
+}
+
+/* 封面左下角的字幕状态胶囊，垂直堆叠 */
+.tv-card__capsules {
+  position: absolute;
+  left: 16px;
+  bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  pointer-events: none;
+}
+
+/* 行卡形态的胶囊位（移动端专属，桌面隐藏） */
+.tv-card__capsules-inline {
+  display: none;
+}
+
+/* 部分集缺失该类型字幕时的提示图标，颜色跟随胶囊文字 */
+.tv-card__capsule-missing-icon {
+  margin-left: 3px;
+  font-size: 12px;
+  color: currentColor;
 }
 
 .tv-card__body {
@@ -274,6 +356,21 @@ onBeforeUnmount(() => {
   .tv-card__cover-placeholder,
   .tv-card__image {
     height: 108px;
+  }
+
+  /* 缩略图太窄放不下遮罩胶囊，改到标题下方内联展示 */
+  .tv-card__capsules {
+    display: none;
+  }
+
+  .tv-card__capsules-inline {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .tv-card__capsule-missing-icon {
+    font-size: 11px;
   }
 
   .tv-card__body {

@@ -166,47 +166,32 @@ func (cb *ControllerBase) enrichMovieCardInfo(movieInfo *backend2.MovieInfoV2, p
 		return
 	}
 
-	hasExternalChinese, hasEmbeddedChinese, hasDanmaku := subtitleFlags(cacheEntry.SubFPathList, cacheEntry.EmbeddedSubs)
-	hasExternalSub := false
-	for _, subFPath := range cacheEntry.SubFPathList {
-		if sub_helper.IsDanmakuSub(subFPath) == false {
-			hasExternalSub = true
-			break
+	flags := cardSubFlags(cacheEntry.SubFPathList, cacheEntry.EmbeddedSubs)
+	movieInfo.SubFlags = &flags
+}
+
+// enrichSeasonCardInfo 只读缓存给剧集补海报地址和跨集汇总的字幕标记
+func (cb *ControllerBase) enrichSeasonCardInfo(seriesInfo *backend2.SeasonInfoV2, pathUrlMap map[string]string) {
+
+	if posterFPath, modUnix, hit := cb.videoListHelper.GetSeriesPosterFromCache(seriesInfo.RootDirPath); hit == true {
+		if posterFPath == "" {
+			// 明确告诉前端没有海报，不用再单独请求
+			emptyUrl := ""
+			seriesInfo.PosterUrl = &emptyUrl
+			seriesInfo.PosterThumbUrl = &emptyUrl
+		} else if desUrl, found := findSharePrefixPath(pathUrlMap, seriesInfo.MainRootDirFPath); found == true {
+			posterUrl := path_helper.ChangePhysicalPathToSharePath(posterFPath, seriesInfo.MainRootDirFPath, desUrl)
+			seriesInfo.PosterUrl = &posterUrl
+			posterThumbUrl := path_helper.ChangePhysicalPathToThumbPath(posterFPath, seriesInfo.MainRootDirFPath, desUrl, modUnix)
+			seriesInfo.PosterThumbUrl = &posterThumbUrl
 		}
 	}
 
-	movieInfo.SubFlags = &backend2.CardSubFlags{
-		HasExternalChinese: hasExternalChinese,
-		HasEmbeddedChinese: hasEmbeddedChinese,
-		HasDanmaku:         hasDanmaku,
-		HasExternalSub:     hasExternalSub,
-	}
-}
-
-// enrichSeasonCardInfo 只读缓存给剧集补海报地址
-func (cb *ControllerBase) enrichSeasonCardInfo(seriesInfo *backend2.SeasonInfoV2, pathUrlMap map[string]string) {
-
-	posterFPath, modUnix, hit := cb.videoListHelper.GetSeriesPosterFromCache(seriesInfo.RootDirPath)
+	cachedSeason, hit := cb.videoListHelper.GetSeriesSubCache(seriesInfo.RootDirPath)
 	if hit == false {
 		return
 	}
-
-	if posterFPath == "" {
-		// 明确告诉前端没有海报，不用再单独请求
-		emptyUrl := ""
-		seriesInfo.PosterUrl = &emptyUrl
-		seriesInfo.PosterThumbUrl = &emptyUrl
-		return
-	}
-
-	desUrl, found := findSharePrefixPath(pathUrlMap, seriesInfo.MainRootDirFPath)
-	if found == false {
-		return
-	}
-	posterUrl := path_helper.ChangePhysicalPathToSharePath(posterFPath, seriesInfo.MainRootDirFPath, desUrl)
-	seriesInfo.PosterUrl = &posterUrl
-	posterThumbUrl := path_helper.ChangePhysicalPathToThumbPath(posterFPath, seriesInfo.MainRootDirFPath, desUrl, modUnix)
-	seriesInfo.PosterThumbUrl = &posterThumbUrl
+	seriesInfo.SubFlags = seriesSubFlags(cachedSeason.OneVideoInfos)
 }
 
 // MoviePoster 获取电影海报
@@ -423,6 +408,7 @@ func (cb *ControllerBase) OneSeriesSubs(c *gin.Context) {
 		videoInfo.HasExternalChinese, videoInfo.HasEmbeddedChinese, videoInfo.HasDanmaku =
 			subtitleFlags(videoInfo.SubFPathList, videoInfo.EmbeddedSubs)
 	}
+	seasonInfo.SubFlags = seriesSubFlags(seasonInfo.OneVideoInfos)
 
 	if found == false {
 		cb.log.Warningln(fmt.Sprintf("OneSeriesSubs.GetPathUrlMap can not find url for path %s", seriesInfo.MainRootDirFPath))
@@ -514,9 +500,9 @@ func (cb *ControllerBase) WarmUpCardCache() {
 				sem <- struct{}{}
 				defer func() { <-sem }()
 
-				// 剧集卡片只需要海报，分集字幕明细仍然在打开时按需拉
 				posterFPath, _ := cb.videoListHelper.GetSeriesPoster(seriesInfo.RootDirPath)
 				cb.warmUpPosterThumb(posterFPath)
+				cb.warmUpSeriesSubCache(seriesInfo.RootDirPath)
 			}(outSeasonInfo[i])
 		}
 
@@ -535,6 +521,23 @@ func (cb *ControllerBase) warmUpPosterThumb(posterFPath string) {
 	if _, err := cb.videoListHelper.GetPosterThumbFPath(posterFPath); err != nil {
 		cb.log.Warningln("warmUpPosterThumb", posterFPath, err)
 	}
+}
+
+// warmUpSeriesSubCache 后台补齐整部剧集的字幕明细缓存，列表接口据此汇总卡片胶囊；
+// 单部剧集内顺序探测，避免与外部并发叠加出 ffprobe 峰值
+func (cb *ControllerBase) warmUpSeriesSubCache(rootDirPath string) {
+
+	if _, hit := cb.videoListHelper.GetSeriesSubCache(rootDirPath); hit == true {
+		return
+	}
+
+	seasonInfo, err := search.SeriesAllEpsAndSubtitles(cb.log, rootDirPath)
+	if err != nil {
+		cb.log.Warningln("warmUpSeriesSubCache.SeriesAllEpsAndSubtitles", rootDirPath, err)
+		return
+	}
+	cb.fillSeriesEmbeddedSubsWithConcurrency(seasonInfo, 1)
+	cb.videoListHelper.PutSeriesSubCache(rootDirPath, seasonInfo)
 }
 
 // probeEmbeddedSubs 探测失败时降级为空列表，不影响字幕列表本身
@@ -585,6 +588,62 @@ func subtitleFlags(subFPathList []string, embeddedSubs []backend2.EmbeddedSubInf
 	return
 }
 
+func cardSubFlags(subFPathList []string, embeddedSubs []backend2.EmbeddedSubInfo) backend2.CardSubFlags {
+
+	hasExternalChinese, hasEmbeddedChinese, hasDanmaku := subtitleFlags(subFPathList, embeddedSubs)
+	hasExternalSub := false
+	for _, subFPath := range subFPathList {
+		if sub_helper.IsDanmakuSub(subFPath) == false {
+			hasExternalSub = true
+			break
+		}
+	}
+
+	return backend2.CardSubFlags{
+		HasExternalChinese: hasExternalChinese,
+		HasEmbeddedChinese: hasEmbeddedChinese,
+		HasDanmaku:         hasDanmaku,
+		HasExternalSub:     hasExternalSub,
+	}
+}
+
+// seriesSubFlags 汇总整部剧集的字幕状态：只要有一集有弹幕或字幕就显示对应胶囊，
+// 显示出来的类型并非每集都有时标记缺失
+func seriesSubFlags(oneVideoInfos []backend2.OneVideoInfo) *backend2.CardSubFlags {
+
+	flags := backend2.CardSubFlags{}
+	total := len(oneVideoInfos)
+	if total == 0 {
+		return &flags
+	}
+
+	danmakuEpisodes, externalChineseEpisodes, embeddedChineseEpisodes := 0, 0, 0
+	for i := range oneVideoInfos {
+		one := cardSubFlags(oneVideoInfos[i].SubFPathList, oneVideoInfos[i].EmbeddedSubs)
+		flags.HasExternalChinese = flags.HasExternalChinese || one.HasExternalChinese
+		flags.HasEmbeddedChinese = flags.HasEmbeddedChinese || one.HasEmbeddedChinese
+		flags.HasDanmaku = flags.HasDanmaku || one.HasDanmaku
+		flags.HasExternalSub = flags.HasExternalSub || one.HasExternalSub
+		if one.HasDanmaku {
+			danmakuEpisodes++
+		}
+		if one.HasExternalChinese {
+			externalChineseEpisodes++
+		}
+		if one.HasEmbeddedChinese {
+			embeddedChineseEpisodes++
+		}
+	}
+
+	flags.DanmakuMissing = flags.HasDanmaku && danmakuEpisodes < total
+	if flags.HasExternalChinese {
+		flags.ExternalChineseMissing = externalChineseEpisodes < total
+	} else if flags.HasEmbeddedChinese {
+		flags.EmbeddedChineseMissing = embeddedChineseEpisodes < total
+	}
+	return &flags
+}
+
 // fillEmbeddedSubLanguages 按当前语言库重算展示名，只查表不重新探测，
 // 缓存里的旧条目（包括之前存的其它语言名）也会被纠正
 func fillEmbeddedSubLanguages(subs []backend2.EmbeddedSubInfo) []backend2.EmbeddedSubInfo {
@@ -602,8 +661,11 @@ func fillEmbeddedSubLanguages(subs []backend2.EmbeddedSubInfo) []backend2.Embedd
 }
 
 func (cb *ControllerBase) fillSeriesEmbeddedSubs(seasonInfo *backend2.SeasonInfo) {
+	cb.fillSeriesEmbeddedSubsWithConcurrency(seasonInfo, 8)
+}
 
-	const maxConcurrent = 8
+func (cb *ControllerBase) fillSeriesEmbeddedSubsWithConcurrency(seasonInfo *backend2.SeasonInfo, maxConcurrent int) {
+
 	sem := make(chan struct{}, maxConcurrent)
 	wg := sync.WaitGroup{}
 

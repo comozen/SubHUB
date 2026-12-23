@@ -28,18 +28,19 @@ export const isDanmakuSub = (pathOrName) => /danmu/i.test(fileNameFromUrl(pathOr
 /**
  * 字幕状态胶囊，判定口径由后端给（与翻译选源一致）：
  * 弹幕独立，中字按「外挂优先、内封兜底」
- * @param {{has_danmaku?: boolean, has_external_chinese?: boolean, has_embedded_chinese?: boolean}} flags
- * @returns {{key: string, label: string}[]}
+ * @param {{has_danmaku?: boolean, has_external_chinese?: boolean, has_embedded_chinese?: boolean,
+ *   danmaku_missing?: boolean, external_chinese_missing?: boolean, embedded_chinese_missing?: boolean}} flags
+ * @returns {{key: string, label: string, missing: boolean}[]}
  */
 export const subtitleCapsules = (flags = {}) => {
   const capsules = [];
   if (flags.has_danmaku) {
-    capsules.push({ key: 'danmaku', label: '外挂弹幕' });
+    capsules.push({ key: 'danmaku', label: '外挂弹幕', missing: Boolean(flags.danmaku_missing) });
   }
   if (flags.has_external_chinese) {
-    capsules.push({ key: 'sub', label: '外挂中字' });
+    capsules.push({ key: 'sub', label: '外挂中字', missing: Boolean(flags.external_chinese_missing) });
   } else if (flags.has_embedded_chinese) {
-    capsules.push({ key: 'embedded', label: '内封中字' });
+    capsules.push({ key: 'embedded', label: '内封中字', missing: Boolean(flags.embedded_chinese_missing) });
   }
   return capsules;
 };

@@ -5,6 +5,7 @@ type SeasonInfo struct {
 	RootDirPath   string         `json:"root_dir_path"`
 	DirRootUrl    string         `json:"dir_root_url"`
 	OneVideoInfos []OneVideoInfo `json:"one_video_info"`
+	SubFlags      *CardSubFlags  `json:"sub_flags,omitempty"`
 }
 
 type OneVideoInfo struct {
@@ -29,6 +30,7 @@ type SeasonInfoV2 struct {
 	SortTime         int64    `json:"sort_time"`             // 排序键：最近新增季目录时记下的时间，之后不再刷新
 	SeasonDirs       []string `json:"season_dirs,omitempty"` // 上次扫描时已记过键的季目录名，用来识别新增季
 	// 列表接口只读缓存下发，缓存未命中时不下发，前端据此回退到单卡接口
-	PosterUrl      *string `json:"poster_url,omitempty"`       // 空串表示确认没有海报
-	PosterThumbUrl *string `json:"poster_thumb_url,omitempty"` // 卡片封面用的缩略图
+	PosterUrl      *string       `json:"poster_url,omitempty"`       // 空串表示确认没有海报
+	PosterThumbUrl *string       `json:"poster_thumb_url,omitempty"` // 卡片封面用的缩略图
+	SubFlags       *CardSubFlags `json:"sub_flags,omitempty"`
 }

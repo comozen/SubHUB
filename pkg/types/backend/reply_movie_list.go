@@ -23,10 +23,13 @@ type MovieInfoV2 struct {
 
 // CardSubFlags 卡片胶囊和字幕筛选用的字幕状态，判定口径与 MovieSubsInfo 一致
 type CardSubFlags struct {
-	HasExternalChinese bool `json:"has_external_chinese"`
-	HasEmbeddedChinese bool `json:"has_embedded_chinese"`
-	HasDanmaku         bool `json:"has_danmaku"`
-	HasExternalSub     bool `json:"has_external_sub"` // 存在非弹幕的外挂字幕
+	HasExternalChinese     bool `json:"has_external_chinese"`
+	HasEmbeddedChinese     bool `json:"has_embedded_chinese"`
+	HasDanmaku             bool `json:"has_danmaku"`
+	HasExternalSub         bool `json:"has_external_sub"` // 存在非弹幕的外挂字幕
+	DanmakuMissing         bool `json:"danmaku_missing"`
+	ExternalChineseMissing bool `json:"external_chinese_missing"`
+	EmbeddedChineseMissing bool `json:"embedded_chinese_missing"`
 }
 
 type MovieSubsInfo struct {
