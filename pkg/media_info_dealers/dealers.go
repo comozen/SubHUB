@@ -23,6 +23,24 @@ func (d *Dealers) SetTmdbHelperInstance(tmdbHelper *tmdb_api.TmdbApi) {
 	d.tmdbHelper = tmdbHelper
 }
 
+// GetOriginInfo 查询 TMDB 的 origin_country 与 original_language
+func (d *Dealers) GetOriginInfo(tmdbID string, isMovie bool) ([]string, string, error) {
+	if d.tmdbHelper != nil && settings.Get().AdvancedSettings.TmdbApiSettings.Enable == true && settings.Get().AdvancedSettings.TmdbApiSettings.ApiKey != "" {
+		return d.tmdbHelper.GetOriginInfo(tmdbID, isMovie)
+	}
+
+	return nil, "", errors.New("tmdb api is not configured")
+}
+
+// FindTmdbIDByImdbID 通过 IMDb ID 反查 TMDB ID
+func (d *Dealers) FindTmdbIDByImdbID(imdbID string, isMovie bool) (string, error) {
+	if d.tmdbHelper != nil && settings.Get().AdvancedSettings.TmdbApiSettings.Enable == true && settings.Get().AdvancedSettings.TmdbApiSettings.ApiKey != "" {
+		return d.tmdbHelper.FindTmdbIDByImdbID(imdbID, isMovie)
+	}
+
+	return "", errors.New("tmdb api is not configured")
+}
+
 // ConvertId currently only supports converting a TMDB ID into an IMDb ID.
 func (d *Dealers) ConvertId(iD string, idType string, isMovieOrSeries bool) (*tmdb_api.ConvertIdResult, error) {
 	if d.tmdbHelper != nil && settings.Get().AdvancedSettings.TmdbApiSettings.Enable == true && settings.Get().AdvancedSettings.TmdbApiSettings.ApiKey != "" {

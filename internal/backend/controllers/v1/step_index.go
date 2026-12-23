@@ -43,6 +43,7 @@ func (cb *ControllerBase) runIndexStep(ctx context.Context, events []automation.
 	movies, seriesRoots, skipped := cb.classifyIngestEvents(events)
 
 	indexed := 0
+	originTargets := make([]originInfoTarget, 0, len(movies)+len(seriesRoots))
 	for _, target := range movies {
 		if err := cb.indexOneMovie(target); err != nil {
 			cb.log.Errorln("runIndexStep.indexOneMovie", target.videoFPath, err)
@@ -50,6 +51,7 @@ func (cb *ControllerBase) runIndexStep(ctx context.Context, events []automation.
 			continue
 		}
 		indexed++
+		originTargets = append(originTargets, originInfoTarget{path: target.videoFPath, isMovie: true})
 	}
 	for seriesRoot, mainRootPath := range seriesRoots {
 		if err := cb.indexOneSeries(seriesRoot, mainRootPath); err != nil {
@@ -58,7 +60,9 @@ func (cb *ControllerBase) runIndexStep(ctx context.Context, events []automation.
 			continue
 		}
 		indexed++
+		originTargets = append(originTargets, originInfoTarget{path: seriesRoot, isMovie: false})
 	}
+	cb.prefetchOriginInfo(originTargets)
 
 	// 新入库的条目要进 item id 缓存，否则翻译完成后刷不到媒体服务器
 	msSettings := settings.Get().MediaServerSettings

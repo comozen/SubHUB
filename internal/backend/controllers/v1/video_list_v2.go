@@ -82,9 +82,18 @@ func (cb *ControllerBase) rebuildMediaIndex() error {
 	if err != nil {
 		return err
 	}
-	if err = cb.downloader.SetMovieAndSeasonInfoV2(mainList); err != nil {
+	diff, err := cb.downloader.SetMovieAndSeasonInfoV2(mainList)
+	if err != nil {
 		return err
 	}
+	originTargets := make([]originInfoTarget, 0, len(diff.AddedMovies)+len(diff.AddedSeries))
+	for _, videoFPath := range diff.AddedMovies {
+		originTargets = append(originTargets, originInfoTarget{path: videoFPath, isMovie: true})
+	}
+	for _, rootDirPath := range diff.AddedSeries {
+		originTargets = append(originTargets, originInfoTarget{path: rootDirPath, isMovie: false})
+	}
+	cb.prefetchOriginInfo(originTargets)
 	// 字幕信息和海报缓存一并作废，媒体库结构变了，旧的探测结果不能再用
 	cb.videoListHelper.ClearSubInfoCache()
 	cb.videoListHelper.ClearPosterCache()

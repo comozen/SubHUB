@@ -9,13 +9,16 @@ import (
 	"github.com/comozen/SubHUB/pkg"
 
 	tmdb "github.com/cyruzin/golang-tmdb"
+	"github.com/go-resty/resty/v2"
 	"github.com/sirupsen/logrus"
 )
 
 type TmdbApi struct {
-	l          *logrus.Logger
-	apiKey     string
-	tmdbClient *tmdb.Client
+	l                   *logrus.Logger
+	apiKey              string
+	tmdbClient          *tmdb.Client
+	httpClient          *resty.Client
+	useAlternateBaseURL bool
 }
 
 func NewTmdbHelper(l *logrus.Logger, apiKey string, useAlternateBaseURL bool) (*TmdbApi, error) {
@@ -29,9 +32,10 @@ func NewTmdbHelper(l *logrus.Logger, apiKey string, useAlternateBaseURL bool) (*
 		tmdbClient.SetAlternateBaseURL()
 	}
 	t := TmdbApi{
-		l:          l,
-		apiKey:     apiKey,
-		tmdbClient: tmdbClient,
+		l:                   l,
+		apiKey:              apiKey,
+		tmdbClient:          tmdbClient,
+		useAlternateBaseURL: useAlternateBaseURL,
 	}
 	t.setClientConfig()
 	return &t, nil
@@ -203,11 +207,76 @@ func (t *TmdbApi) setClientConfig() {
 	// 获取 http client 实例
 	restyClient, err := pkg.NewHttpClient()
 	if err != nil {
-		err = fmt.Errorf("error initializing resty client: %s", err)
+		t.l.Errorln("setClientConfig.NewHttpClient", err)
 		return
 	}
+	t.httpClient = restyClient
 	t.tmdbClient.SetClientConfig(*restyClient.GetClient())
 	t.tmdbClient.SetClientAutoRetry()
+}
+
+const (
+	tmdbDefaultBaseURL   = "https://api.themoviedb.org/3"
+	tmdbAlternateBaseURL = "https://api.tmdb.org/3"
+)
+
+// GetOriginInfo 只取 origin_country 与 original_language。
+// golang-tmdb v1.5.0 的 MovieDetails 没有解析 origin_country，这里自己发一次详情请求。
+func (t *TmdbApi) GetOriginInfo(id string, isMovieOrSeries bool) ([]string, string, error) {
+
+	intID, err := strconv.Atoi(id)
+	if err != nil {
+		return nil, "", fmt.Errorf("error converting tmdb id = %s to int: %s", id, err)
+	}
+	if t.httpClient == nil {
+		return nil, "", fmt.Errorf("tmdb http client is not initialized")
+	}
+
+	base := tmdbDefaultBaseURL
+	if t.useAlternateBaseURL {
+		base = tmdbAlternateBaseURL
+	}
+	kind := "tv"
+	if isMovieOrSeries {
+		kind = "movie"
+	}
+	reqURL := fmt.Sprintf("%s/%s/%d?api_key=%s", base, kind, intID, t.apiKey)
+
+	var info struct {
+		OriginCountry    []string `json:"origin_country"`
+		OriginalLanguage string   `json:"original_language"`
+	}
+	res, err := t.httpClient.R().SetResult(&info).Get(reqURL)
+	if err != nil {
+		return nil, "", fmt.Errorf("error getting tmdb origin info by id = %s: %s", id, err)
+	}
+	if res.IsError() {
+		return nil, "", fmt.Errorf("error getting tmdb origin info by id = %s: status %d", id, res.StatusCode())
+	}
+
+	return info.OriginCountry, info.OriginalLanguage, nil
+}
+
+// FindTmdbIDByImdbID 通过 IMDb ID 反查 TMDB ID
+func (t *TmdbApi) FindTmdbIDByImdbID(imdbID string, isMovieOrSeries bool) (string, error) {
+
+	findByID, err := t.GetInfo(imdbID, ImdbID, isMovieOrSeries, true)
+	if err != nil {
+		return "", err
+	}
+	if findByID == nil {
+		return "", fmt.Errorf("not found tmdb id from imdb id = %s", imdbID)
+	}
+	if isMovieOrSeries {
+		if len(findByID.MovieResults) < 1 || findByID.MovieResults[0].ID == 0 {
+			return "", fmt.Errorf("not found tmdb movie id from imdb id = %s", imdbID)
+		}
+		return strconv.FormatInt(findByID.MovieResults[0].ID, 10), nil
+	}
+	if len(findByID.TvResults) < 1 || findByID.TvResults[0].ID == 0 {
+		return "", fmt.Errorf("not found tmdb tv id from imdb id = %s", imdbID)
+	}
+	return strconv.FormatInt(findByID.TvResults[0].ID, 10), nil
 }
 
 const (

@@ -146,6 +146,15 @@ func (cb *ControllerBase) syncLibraryOnDirChange(changedPaths []string) {
 		cb.log.Infoln("目录监控同步完成, 新增电影/剧集:", len(diff.AddedMovies), len(diff.AddedSeries),
 			"移除电影/剧集:", len(diff.RemovedMovies), len(diff.RemovedSeries))
 	}
+
+	originTargets := make([]originInfoTarget, 0, len(diff.AddedMovies)+len(diff.AddedSeries))
+	for _, videoFPath := range diff.AddedMovies {
+		originTargets = append(originTargets, originInfoTarget{path: videoFPath, isMovie: true})
+	}
+	for _, rootDirPath := range diff.AddedSeries {
+		originTargets = append(originTargets, originInfoTarget{path: rootDirPath, isMovie: false})
+	}
+	cb.prefetchOriginInfo(originTargets)
 }
 
 // invalidateChangedSeriesCache 变化路径落在哪部剧集根目录下，就让那部剧集的分集明细缓存失效，

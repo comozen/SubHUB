@@ -245,40 +245,49 @@ func convertMainListToV2(mainList *backend2.NormalScanVideoResult) ([]backend2.M
 	return movieInfos, seasonInfos
 }
 
-// SetMovieAndSeasonInfoV2 只把第一级目录的信息给缓存下来，比如 x:\电影\壮志凌云\壮志凌云.mp4 或者是连续剧的 x:\连续剧\绝命毒师 根目录
-func (d *Downloader) SetMovieAndSeasonInfoV2(mainList *backend2.NormalScanVideoResult) error {
+// SetMovieAndSeasonInfoV2 只把第一级目录的信息给缓存下来，比如 x:\电影\壮志凌云\壮志凌云.mp4 或者是连续剧的 x:\连续剧\绝命毒师 根目录。
+// 返回与旧主列表的差异，调用方用 Added* 识别本次新增条目
+func (d *Downloader) SetMovieAndSeasonInfoV2(mainList *backend2.NormalScanVideoResult) (MainListDiff, error) {
 
 	d.cacheLocker.Lock()
 	defer d.cacheLocker.Unlock()
 	// 缓存下来
 	cacheCenterFolder, err := pkg.GetRootCacheCenterFolder()
 	if err != nil {
-		return err
+		return MainListDiff{}, err
 	}
 
-	movieInfos, seasonInfos := convertMainListToV2(mainList)
+	scannedMovies, scannedSeasons := convertMainListToV2(mainList)
 	oldMovies, oldSeasons, err := d.readMainListFiles()
 	if err != nil {
 		d.log.Warningln("SetMovieAndSeasonInfoV2.readMainListFiles", err)
 		oldMovies, oldSeasons = nil, nil
 	}
+	movieInfos, seasonInfos := oldMovies, oldSeasons
+	if mainList != nil && mainList.MoviesDirMap != nil {
+		movieInfos = scannedMovies
+	}
+	if mainList != nil && mainList.SeriesDirMap != nil {
+		seasonInfos = scannedSeasons
+	}
 	movieInfos, seasonInfos = applyMainListSortKeys(oldMovies, oldSeasons, movieInfos, seasonInfos)
+	diff := BuildMainListDiff(oldMovies, oldSeasons, movieInfos, seasonInfos)
 
 	if mainList != nil && mainList.MoviesDirMap != nil {
 		err = strcut_json.ToFile(filepath.Join(cacheCenterFolder, "movie_main_list.json"), movieInfos)
 		if err != nil {
-			return err
+			return MainListDiff{}, err
 		}
 	}
 
 	if mainList != nil && mainList.SeriesDirMap != nil {
 		err = strcut_json.ToFile(filepath.Join(cacheCenterFolder, "season_main_list.json"), seasonInfos)
 		if err != nil {
-			return err
+			return MainListDiff{}, err
 		}
 	}
 
-	return nil
+	return diff, nil
 }
 
 // MainListDiff 主列表增量同步结果，Removed 用于清理对应的字幕明细缓存
