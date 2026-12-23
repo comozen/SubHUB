@@ -46,12 +46,19 @@ export const subtitleCapsules = (flags = {}) => {
 };
 
 /**
- * 是否有任何可展示的字幕（含弹幕）
- * @param {{has_danmaku?: boolean, has_external_chinese?: boolean, has_embedded_chinese?: boolean}} flags
+ * 是否有任何可展示的字幕（含弹幕、任意语言的外挂/内封字幕）
+ * @param {{has_danmaku?: boolean, has_external_chinese?: boolean, has_embedded_chinese?: boolean,
+ *   has_external_sub?: boolean, has_embedded_sub?: boolean}} flags
  * @returns {boolean}
  */
 export const hasAnySubtitleFlag = (flags = {}) =>
-  Boolean(flags.has_danmaku || flags.has_external_chinese || flags.has_embedded_chinese);
+  Boolean(
+    flags.has_danmaku ||
+      flags.has_external_chinese ||
+      flags.has_embedded_chinese ||
+      flags.has_external_sub ||
+      flags.has_embedded_sub
+  );
 
 /**
  * 把字幕列表按「外挂字幕 / 外挂弹幕」分组，index 保留在原列表中的位置

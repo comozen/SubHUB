@@ -288,7 +288,7 @@ const translatingKey = ref('');
 
 const formatOptions = [
   { value: 'srt', label: 'SRT 格式', desc: '中文单语' },
-  { value: 'ass', label: 'ASS 格式', desc: '中英双语' },
+  { value: 'ass', label: 'ASS 格式', desc: '中外双语' },
 ];
 
 const showTranslateDialog = ref(false);

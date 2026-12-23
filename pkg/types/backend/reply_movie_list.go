@@ -27,6 +27,7 @@ type CardSubFlags struct {
 	HasEmbeddedChinese     bool `json:"has_embedded_chinese"`
 	HasDanmaku             bool `json:"has_danmaku"`
 	HasExternalSub         bool `json:"has_external_sub"` // 存在非弹幕的外挂字幕
+	HasEmbeddedSub         bool `json:"has_embedded_sub"` // 存在任意语言的内封文本字幕
 	DanmakuMissing         bool `json:"danmaku_missing"`
 	ExternalChineseMissing bool `json:"external_chinese_missing"`
 	EmbeddedChineseMissing bool `json:"embedded_chinese_missing"`

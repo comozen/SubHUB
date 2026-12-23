@@ -19,6 +19,7 @@ const briefSystemPrompt = `你是专业的字幕翻译术语分析师。分析�
 3. characters: 出现的人名（含昵称），最多 20 个。preferredTranslation 使用简体中文通用译名。
 4. glossary: 反复出现的专业术语、地名、组织名，最多 30 个。preferredTranslation 使用简体中文通用译名。
 5. aliases: 同一角色/术语的其他称呼，没有则留空数组。
+6. 样本可能是英语、日语或韩语，按原文语言识别，不要因为不是英文而跳过人名和术语。
 
 输出格式（字段名必须完全一致）：
 {"characters":[{"source":"原文","preferredTranslation":"中文","aliases":["别名"]}],"glossary":[{"source":"原文","preferredTranslation":"中文","aliases":[]}]}`

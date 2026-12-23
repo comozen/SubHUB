@@ -21,6 +21,8 @@ type OneVideoInfo struct {
 	HasExternalChinese       bool              `json:"has_external_chinese"`
 	HasEmbeddedChinese       bool              `json:"has_embedded_chinese"`
 	HasDanmaku               bool              `json:"has_danmaku"`
+	HasExternalSub           bool              `json:"has_external_sub"`
+	HasEmbeddedSub           bool              `json:"has_embedded_sub"`
 }
 
 type SeasonInfoV2 struct {

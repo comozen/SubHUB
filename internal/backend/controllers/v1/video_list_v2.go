@@ -407,6 +407,8 @@ func (cb *ControllerBase) OneSeriesSubs(c *gin.Context) {
 		videoInfo.EmbeddedSubs = fillEmbeddedSubLanguages(videoInfo.EmbeddedSubs)
 		videoInfo.HasExternalChinese, videoInfo.HasEmbeddedChinese, videoInfo.HasDanmaku =
 			subtitleFlags(videoInfo.SubFPathList, videoInfo.EmbeddedSubs)
+		videoInfo.HasEmbeddedSub = len(videoInfo.EmbeddedSubs) > 0
+		videoInfo.HasExternalSub = hasExternalSubFile(videoInfo.SubFPathList)
 	}
 	seasonInfo.SubFlags = seriesSubFlags(seasonInfo.OneVideoInfos)
 
@@ -591,20 +593,25 @@ func subtitleFlags(subFPathList []string, embeddedSubs []backend2.EmbeddedSubInf
 func cardSubFlags(subFPathList []string, embeddedSubs []backend2.EmbeddedSubInfo) backend2.CardSubFlags {
 
 	hasExternalChinese, hasEmbeddedChinese, hasDanmaku := subtitleFlags(subFPathList, embeddedSubs)
-	hasExternalSub := false
-	for _, subFPath := range subFPathList {
-		if sub_helper.IsDanmakuSub(subFPath) == false {
-			hasExternalSub = true
-			break
-		}
-	}
 
 	return backend2.CardSubFlags{
 		HasExternalChinese: hasExternalChinese,
 		HasEmbeddedChinese: hasEmbeddedChinese,
 		HasDanmaku:         hasDanmaku,
-		HasExternalSub:     hasExternalSub,
+		HasExternalSub:     hasExternalSubFile(subFPathList),
+		HasEmbeddedSub:     len(embeddedSubs) > 0,
 	}
+}
+
+// hasExternalSubFile 存在非弹幕的外挂字幕文件，不限语言
+func hasExternalSubFile(subFPathList []string) bool {
+
+	for _, subFPath := range subFPathList {
+		if sub_helper.IsDanmakuSub(subFPath) == false {
+			return true
+		}
+	}
+	return false
 }
 
 // seriesSubFlags 汇总整部剧集的字幕状态：只要有一集有弹幕或字幕就显示对应胶囊，
@@ -624,6 +631,7 @@ func seriesSubFlags(oneVideoInfos []backend2.OneVideoInfo) *backend2.CardSubFlag
 		flags.HasEmbeddedChinese = flags.HasEmbeddedChinese || one.HasEmbeddedChinese
 		flags.HasDanmaku = flags.HasDanmaku || one.HasDanmaku
 		flags.HasExternalSub = flags.HasExternalSub || one.HasExternalSub
+		flags.HasEmbeddedSub = flags.HasEmbeddedSub || one.HasEmbeddedSub
 		if one.HasDanmaku {
 			danmakuEpisodes++
 		}
