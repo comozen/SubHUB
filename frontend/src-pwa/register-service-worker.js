@@ -5,10 +5,9 @@ import { markPwaUpdateReady, setPwaRegistration } from '../src/composables/use-p
 // events passes a ServiceWorkerRegistration instance in their arguments.
 // ServiceWorkerRegistration: https://developer.mozilla.org/en-US/docs/Web/API/ServiceWorkerRegistration
 
-// SERVICE_WORKER_FILE 只有 quasar build/dev -m pwa 才会注入；dev server 跑着时执行过一次
-// quasar build -m pwa，.quasar/client-entry.js 会被重写成 PWA 版本并 import 到这里，
-// 此时 SPA 模式连 process 都不存在——直接引用会让整个入口挂掉（页面白屏）。没有变量就跳过。
-const swFile = typeof process !== 'undefined' ? process.env.SERVICE_WORKER_FILE : undefined
+// SERVICE_WORKER_FILE 由 Quasar 在 pwa 模式写成编译期常量；非 pwa 模式在 quasar.conf.js 里显式定义为空串。
+// 不能写 typeof process 判断：浏览器里没有 process，那样 pwa 生产包也会被判成 undefined，SW 永远不会注册。
+const swFile = process.env.SERVICE_WORKER_FILE
 
 if (swFile) {
   register(swFile, {

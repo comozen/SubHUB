@@ -11,6 +11,8 @@ const ESLintPlugin = require('eslint-webpack-plugin');
 const { configure } = require('quasar/wrappers');
 const envparser = require('./env.js');
 
+const buildId = Date.now().toString(36);
+
 const frontendDevHost = process.env.CSF_FRONTEND_HOST || '127.0.0.1';
 const frontendDevPort = Number.parseInt(process.env.CSF_FRONTEND_DEV_PORT || '10001', 10);
 const backendProxyTarget =
@@ -52,9 +54,19 @@ module.exports = configure((ctx) => ({
     'material-icons', // optional, you are not bound to it
   ],
 
+  // 构建标识写进 index.html，用于运行时判断线上版本是否已更新
+  htmlVariables: {
+    buildId,
+  },
+
   // Full list of options: https://v2.quasar.dev/quasar-cli/quasar-conf-js#Property%3A-build
   build: {
-    env: envparser(),
+    env: {
+      ...(envparser() || {}),
+      // 非 pwa 模式也要在编译期替换掉 process.env.SERVICE_WORKER_FILE，
+      // 否则打包产物里会残留对浏览器不存在的 process 的访问
+      ...(ctx.modeName === 'pwa' ? {} : { SERVICE_WORKER_FILE: '' }),
+    },
     vueRouterMode: 'hash', // available values: 'hash', 'history'
 
     // transpile: false,

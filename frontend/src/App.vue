@@ -33,6 +33,7 @@ const onVisibilityChange = () => {
 
 onMounted(() => {
   document.addEventListener('visibilitychange', onVisibilityChange);
+  checkPwaUpdate();
 });
 
 onBeforeUnmount(() => {
