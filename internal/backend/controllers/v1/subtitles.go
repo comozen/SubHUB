@@ -144,15 +144,10 @@ func (cb *ControllerBase) ManualUploadSubtitle2Local(c *gin.Context) {
 		cb.log.Errorln(err)
 		return
 	}
-	if err = cb.downloader.ManualUploadSub2Local.CheckSubFileSupported(filename); err != nil {
+	if err = cb.downloader.ManualUploadSub2Local.UploadSync(videoFPath, filename); err != nil {
 		_ = os.Remove(filename)
 		return
 	}
-
-	cb.downloader.ManualUploadSub2Local.Add(&manual_upload_sub_2_local.Job{
-		VideoFPath: videoFPath,
-		SubFPath:   filename,
-	})
 
 	c.JSON(http.StatusOK, backend2.ReplyCommon{Message: "ok"})
 	return
@@ -215,26 +210,10 @@ func (cb *ControllerBase) FixSubtitleTimeline(c *gin.Context) {
 	cb.downloader.ManualUploadSub2Local.Add(&manual_upload_sub_2_local.Job{
 		VideoFPath: req.VideoFPath,
 		SubFPath:   req.SubFPath,
-		Mode:       "fix_timeline_only",
 		TaskID:     record.ID,
 	})
 
 	cb.log.Infoln("FixSubtitleTimeline accepted", record.ID, record.VideoName, req.SubFPath)
 
 	c.JSON(http.StatusOK, backend2.ReplyTaskAccepted{TaskID: record.ID, Status: record.Status})
-}
-
-// ListManualUploadSubtitle2LocalJob 列举人工上传字幕到本地的任务列表
-func (cb *ControllerBase) ListManualUploadSubtitle2LocalJob(c *gin.Context) {
-	var err error
-	defer func() {
-		// 统一的异常处理
-		cb.ErrorProcess(c, "ListManualUploadSubtitle2LocalJob", err)
-	}()
-
-	listJob := cb.downloader.ManualUploadSub2Local.ListJob()
-	c.JSON(http.StatusOK, manual_upload_sub_2_local.Reply{
-		Jobs: listJob,
-	})
-	return
 }

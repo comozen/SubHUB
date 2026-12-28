@@ -122,7 +122,6 @@ func InitRouter(
 		GroupV1.POST("/subtitles/manual_upload_2_local", cbV1.ManualUploadSubtitle2Local)
 		GroupV1.POST("/subtitles/fix_timeline", cbV1.FixSubtitleTimeline)
 		GroupV1.POST("/subtitles/delete_one", cbV1.DeleteSubtitle)
-		GroupV1.GET("/subtitles/list_manual_upload_2_local_job", cbV1.ListManualUploadSubtitle2LocalJob)
 
 		GroupV1.POST("/preview/search_other_web", cbV1.PreviewSearchOtherWeb)
 

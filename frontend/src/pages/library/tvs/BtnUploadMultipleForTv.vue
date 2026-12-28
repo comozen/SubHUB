@@ -162,7 +162,6 @@
 
 <script setup>
 import { reactive, ref } from 'vue';
-import { getSubtitleUploadList } from 'pages/library/use-library';
 import LibraryApi from 'src/api/LibraryApi';
 import { SystemMessage } from 'src/utils/message';
 import { getEpisode } from 'src/utils/subtitle';
@@ -176,6 +175,8 @@ const props = defineProps({
   // 打开上传面板前拉取最新剧集明细（剧集卡片不预拉明细）
   beforeOpen: Function,
 });
+
+const emit = defineEmits(['uploaded']);
 
 const inputFiles = ref(null);
 const qFile = ref(null);
@@ -230,9 +231,9 @@ const upload = async () => {
     success.push({ name: file.name, episode: item.episode });
   }
 
-  // 全部提交完再刷新一次队列，之后由队列轮询接手进度
+  // 有成功上传的才需要父组件刷新字幕状态
   if (success.length > 0) {
-    await getSubtitleUploadList();
+    emit('uploaded');
   }
 
   submitting.value = false;

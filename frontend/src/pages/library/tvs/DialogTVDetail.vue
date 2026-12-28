@@ -53,7 +53,7 @@
         <div class="tv-detail__toolbar">
           <q-space />
 
-          <btn-upload-multiple-for-tv :items="currentTabEpisodes" />
+          <btn-upload-multiple-for-tv :items="currentTabEpisodes" @uploaded="emit('changed')" />
         </div>
 
         <q-separator />
@@ -99,7 +99,12 @@
 
                     <btn-dialog-search-subtitle size="md" round class="csf-icon-btn--soft" :path="item.video_f_path" />
 
-                    <btn-upload-subtitle :path="item.video_f_path" dense class="csf-icon-btn csf-icon-btn--soft" />
+                    <btn-upload-subtitle
+                      :path="item.video_f_path"
+                      dense
+                      class="csf-icon-btn csf-icon-btn--soft"
+                      @uploaded="emit('changed')"
+                    />
 
                     <btn-dialog-preview-video
                       class="csf-icon-btn--soft"

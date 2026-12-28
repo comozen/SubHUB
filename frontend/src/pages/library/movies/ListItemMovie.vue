@@ -52,6 +52,7 @@
             :path="data.video_f_path"
             dense
             class="csf-icon-btn csf-icon-btn--soft"
+            @uploaded="getDetailInfo"
           />
 
           <btn-dialog-search-subtitle class="csf-icon-btn--soft" :path="props.data.video_f_path" is-movie />
@@ -68,7 +69,7 @@
       </div>
 
       <div v-if="!isMobile" class="movie-card__upload">
-        <btn-upload-subtitle :path="data.video_f_path" />
+        <btn-upload-subtitle :path="data.video_f_path" @uploaded="getDetailInfo" />
       </div>
     </div>
 
@@ -92,7 +93,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useQuasar } from 'quasar';
 import LibraryApi from 'src/api/LibraryApi';
-import { cardCacheWarming, getUrl, libraryListVersion, subtitleUploadList } from 'pages/library/use-library';
+import { cardCacheWarming, getUrl, libraryListVersion } from 'pages/library/use-library';
 import BtnUploadSubtitle from 'pages/library/BtnUploadSubtitle';
 import BtnDialogPreviewVideo from 'pages/library/BtnDialogPreviewVideo';
 import BtnDialogSearchSubtitle from 'pages/library/BtnDialogSearchSubtitle';
@@ -212,18 +213,6 @@ watch(libraryListVersion, () => {
     getPosterInfo();
   }
   if (props.data.sub_flags === undefined) {
-    getDetailInfo();
-  }
-});
-
-watch(subtitleUploadList, (val, oldVal) => {
-  const prev = oldVal ?? [];
-  if (
-    (val.find((e) => e.video_f_path === props.data.video_f_path) &&
-      !prev.find((e) => e.video_f_path === props.data.video_f_path)) ||
-    (!val.find((e) => e.video_f_path === props.data.video_f_path) &&
-      prev.find((e) => e.video_f_path === props.data.video_f_path))
-  ) {
     getDetailInfo();
   }
 });

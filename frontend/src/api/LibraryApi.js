@@ -47,8 +47,6 @@ class LibraryApi extends BaseApi {
 
   refreshMediaServerSubList = () => this.http(`/v1/subtitles/refresh_media_server_sub_list`, {}, 'POST');
 
-  getSubTitleQueueList = () => this.http(`/v1/subtitles/list_manual_upload_2_local_job`);
-
   getSearchSubtitleInfo = (data) => this.http(`/v1/preview/search_other_web`, data, 'POST');
 
   searchDanmaku = (data) => this.http('/v1/danmaku/search', data, 'POST');

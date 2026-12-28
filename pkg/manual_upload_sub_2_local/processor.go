@@ -37,8 +37,8 @@ type ManualUploadSub2Local struct {
 	jobSet           *hashset.Set
 	addOneSignal     chan interface{}
 	addLocker        sync.Mutex
+	uploadLocker     sync.Mutex                // 上传串行，避免同一目录下并发改名
 	subParserHub     *sub_parser_hub.SubParserHub
-	workingJob       *Job                    // 正在操作的任务的路径
 	onSubFilesChange func(videoFPath string) // 字幕文件落盘后回调，用于更新字幕信息缓存
 	taskCancels      sync.Map                // TaskID -> context.CancelFunc，执行中的校时任务用于中止
 }
@@ -54,7 +54,6 @@ func NewManualUploadSub2Local(log *logrus.Logger, saveSubHelper *save_sub_helper
 		jobSet:           hashset.New(),
 		addOneSignal:     make(chan interface{}, 1),
 		subParserHub:     sub_parser_hub.NewSubParserHub(log, ass.NewParser(log), srt.NewParser(log)),
-		workingJob:       nil,
 		onSubFilesChange: onSubFilesChange,
 	}
 
@@ -74,19 +73,49 @@ func NewManualUploadSub2Local(log *logrus.Logger, saveSubHelper *save_sub_helper
 	return m
 }
 
-// CheckSubFileSupported 上传请求内同步校验字幕文件能否识别，避免入队后才异步失败
-func (m *ManualUploadSub2Local) CheckSubFileSupported(subFPath string) error {
-	bFind, _, err := m.subParserHub.DetermineFileTypeFromFile(subFPath)
+// UploadSync 同步处理一条人工上传的字幕：写盘完成或失败才返回，失败原因直接回给调用方
+func (m *ManualUploadSub2Local) UploadSync(videoFPath, subFPath string) error {
+
+	m.uploadLocker.Lock()
+	defer m.uploadLocker.Unlock()
+
+	// 不管是不是保存多个字幕，都要先扫描本地的字幕，进行 .Default .Forced 去除
+	// 这个视频的所有字幕，去除 .default .Forced 标记
+	err := sub_helper.SearchVideoMatchSubFileAndRemoveExtMark(m.log, videoFPath)
 	if err != nil {
-		return err
+		// 找个错误可以忍
+		m.log.Errorln("SearchVideoMatchSubFileAndRemoveExtMark,", videoFPath, err)
+	}
+
+	bFind, subFileInfo, err := m.subParserHub.DetermineFileTypeFromFile(subFPath)
+	if err != nil {
+		return errors.New("DetermineFileTypeFromFile," + subFPath + "," + err.Error())
 	}
 	if bFind == false {
 		return errors.New("仅支持 .srt / .ass / .ssa 字幕文件")
 	}
+
+	savedSubFPath, err := m.saveSubHelper.WriteSubFile2VideoPath(videoFPath, *subFileInfo, "manual", m.subNameFormatter == subCommon.Emby, false)
+	if err != nil {
+		return errors.New("WriteSubFile2VideoPath," + videoFPath + "," + err.Error())
+	}
+
+	// 字幕已落盘，只更新这一个视频的缓存条目
+	if m.onSubFilesChange != nil {
+		m.onSubFilesChange(videoFPath)
+	}
+
+	go m.refreshMediaServerOneVideoSubList(videoFPath)
+
+	// 上传时自动校时：和手动触发走同一套任务流程
+	if settings.Get().AdvancedSettings.FixTimeLine == true && savedSubFPath != "" {
+		m.enqueueAutoTimelineFix(videoFPath, savedSubFPath)
+	}
+
 	return nil
 }
 
-// Add 添加任务
+// Add 添加一条时间轴校准任务
 func (m *ManualUploadSub2Local) Add(job *Job) {
 
 	m.addLocker.Lock()
@@ -106,23 +135,6 @@ func (m *ManualUploadSub2Local) Add(job *Job) {
 	return
 }
 
-// ListJob 任务列表
-func (m *ManualUploadSub2Local) ListJob() []*Job {
-
-	m.addLocker.Lock()
-	defer func() {
-		m.addLocker.Unlock()
-	}()
-	ret := make([]*Job, 0)
-	for _, v := range m.processQueue.Values() {
-		ret = append(ret, v.(*Job))
-	}
-	if m.workingJob != nil {
-		ret = append(ret, m.workingJob)
-	}
-	return ret
-}
-
 func (m *ManualUploadSub2Local) dealers() {
 
 	m.addLocker.Lock()
@@ -138,90 +150,14 @@ func (m *ManualUploadSub2Local) dealers() {
 		return
 	}
 	// 移除这个任务
-	m.jobSet.Remove(job.(*Job).Identity())
-	// 标记这个正在处理
-	m.workingJob = job.(*Job)
+	oneJob := job.(*Job)
+	m.jobSet.Remove(oneJob.Identity())
 	m.addLocker.Unlock()
-	// 具体处理这个任务
-	err := m.processSub(job.(*Job))
-	if err != nil {
-		m.log.Error(err)
-	}
-}
 
-func (m *ManualUploadSub2Local) processSub(job *Job) error {
-
-	var err error
-	var successMsg string
-	defer func() {
-		// 任务处理完了
-		m.addLocker.Lock()
-		m.workingJob = nil
-		m.addLocker.Unlock()
-
-		if job.Mode == "fix_timeline_only" {
-			// 校时任务已转交全局串行队列，结果由 runTimelineFix 写回
-			return
-		}
-
-		// 落库的任务（时间轴校准）把结果写回任务表
-		m.syncTaskRecord(job, err, successMsg)
-	}()
-
-	if job.Mode == "fix_timeline_only" {
-		// 校时与翻译共用一条串行队列，这里只负责入队，不占住上传队列
-		taskqueue.Submit(func() {
-			m.runTimelineFix(job)
-		})
-		return nil
-	}
-
-	// 不管是不是保存多个字幕，都要先扫描本地的字幕，进行 .Default .Forced 去除
-	// 这个视频的所有字幕，去除 .default .Forced 标记
-	err = sub_helper.SearchVideoMatchSubFileAndRemoveExtMark(m.log, job.VideoFPath)
-	if err != nil {
-		// 找个错误可以忍
-		m.log.Errorln("SearchVideoMatchSubFileAndRemoveExtMark,", job.VideoFPath, err)
-	}
-
-	bFind, subFileInfo, err := m.subParserHub.DetermineFileTypeFromFile(job.SubFPath)
-	if err != nil {
-		err = errors.New("DetermineFileTypeFromFile," + job.SubFPath + "," + err.Error())
-		return err
-	}
-	if bFind == false {
-		err = errors.New("DetermineFileTypeFromFile," + job.SubFPath + ",not support SubType")
-		return err
-	}
-
-	var savedSubFPath string
-	if m.subNameFormatter == subCommon.Emby {
-		savedSubFPath, err = m.saveSubHelper.WriteSubFile2VideoPath(job.VideoFPath, *subFileInfo, "manual", true, false)
-		if err != nil {
-			err = errors.New("WriteSubFile2VideoPath," + job.VideoFPath + "," + err.Error())
-			return err
-		}
-	} else {
-		savedSubFPath, err = m.saveSubHelper.WriteSubFile2VideoPath(job.VideoFPath, *subFileInfo, "manual", false, false)
-		if err != nil {
-			err = errors.New("WriteSubFile2VideoPath," + job.VideoFPath + "," + err.Error())
-			return err
-		}
-	}
-
-	// 字幕已落盘，只更新这一个视频的缓存条目
-	if m.onSubFilesChange != nil {
-		m.onSubFilesChange(job.VideoFPath)
-	}
-
-	go m.refreshMediaServerOneVideoSubList(job.VideoFPath)
-
-	// 上传时自动校时：和手动触发走同一套任务流程
-	if settings.Get().AdvancedSettings.FixTimeLine == true && savedSubFPath != "" {
-		m.enqueueAutoTimelineFix(job.VideoFPath, savedSubFPath)
-	}
-
-	return nil
+	// 校时与翻译共用一条串行队列，这里只负责入队，结果由 runTimelineFix 写回
+	taskqueue.Submit(func() {
+		m.runTimelineFix(oneJob)
+	})
 }
 
 // enqueueAutoTimelineFix 上传完成后自动创建校时任务，规则与手动触发一致：
@@ -253,7 +189,6 @@ func (m *ManualUploadSub2Local) enqueueAutoTimelineFix(videoFPath, subFPath stri
 	m.Add(&Job{
 		VideoFPath: videoFPath,
 		SubFPath:   subFPath,
-		Mode:       "fix_timeline_only",
 		TaskID:     record.ID,
 	})
 
@@ -315,9 +250,6 @@ func (m *ManualUploadSub2Local) Cancel(taskID uint) {
 
 // markTaskRunning 任务开始执行时把状态从排队改成执行中；返回 false 表示记录已终止或删除
 func (m *ManualUploadSub2Local) markTaskRunning(job *Job) bool {
-	if job.TaskID == 0 {
-		return true
-	}
 	result := dao.GetDb().Model(&models.TaskRecord{}).
 		Where("id = ? AND status = ?", job.TaskID, models.TaskStatusPending).
 		Update("status", models.TaskStatusRunning)
@@ -330,9 +262,6 @@ func (m *ManualUploadSub2Local) markTaskRunning(job *Job) bool {
 
 // syncTaskRecord 把任务结果写回任务表；记录被删除或已终止时不覆盖
 func (m *ManualUploadSub2Local) syncTaskRecord(job *Job, runErr error, successMsg string) {
-	if job.TaskID == 0 {
-		return
-	}
 	values := map[string]interface{}{
 		"status":         models.TaskStatusDone,
 		"error_message":  "",
@@ -353,23 +282,12 @@ func (m *ManualUploadSub2Local) syncTaskRecord(job *Job, runErr error, successMs
 }
 
 type Job struct {
-	VideoFPath string `json:"video_f_path"`
-	SubFPath   string `json:"sub_f_path"`
-	Mode       string `json:"mode"`
-	// TaskID 关联任务表记录，0 表示不落库的上传任务
-	TaskID uint `json:"-"`
+	VideoFPath string
+	SubFPath   string
+	// TaskID 关联任务表记录
+	TaskID uint
 }
 
 func (j *Job) Identity() string {
-	if j == nil {
-		return ""
-	}
-	if j.Mode == "" {
-		return "upload|" + j.VideoFPath
-	}
-	return j.Mode + "|" + j.VideoFPath + "|" + j.SubFPath
-}
-
-type Reply struct {
-	Jobs []*Job `json:"jobs"`
+	return j.VideoFPath + "|" + j.SubFPath
 }

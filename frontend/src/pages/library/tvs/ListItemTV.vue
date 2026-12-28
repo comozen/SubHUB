@@ -52,6 +52,7 @@
               dense
               class="csf-icon-btn csf-icon-btn--soft"
               @click.stop
+              @uploaded="getDetailInfo"
             />
 
             <btn-dialog-search-subtitle
@@ -64,7 +65,11 @@
         </div>
 
         <div v-if="!isMobile" class="tv-card__upload" @click.stop>
-          <btn-upload-multiple-for-tv :items="detailInfo?.one_video_info ?? []" :before-open="getDetailInfo" />
+          <btn-upload-multiple-for-tv
+            :items="detailInfo?.one_video_info ?? []"
+            :before-open="getDetailInfo"
+            @uploaded="getDetailInfo"
+          />
         </div>
       </div>
     </div>
@@ -78,7 +83,7 @@ import DialogTVDetail from 'pages/library/tvs/DialogTVDetail';
 import BtnUploadMultipleForTv from 'pages/library/tvs/BtnUploadMultipleForTv';
 import BtnDialogSearchSubtitle from 'pages/library/BtnDialogSearchSubtitle';
 import LibraryApi from 'src/api/LibraryApi';
-import { cardCacheWarming, getUrl, libraryListVersion, subtitleUploadList } from 'pages/library/use-library';
+import { cardCacheWarming, getUrl, libraryListVersion } from 'pages/library/use-library';
 import { subtitleCapsules } from 'src/utils/subtitle';
 
 const props = defineProps({
@@ -146,9 +151,6 @@ const posterUrl = computed(() => {
 const cardFlags = computed(() => detailInfo.value?.sub_flags ?? props.data.sub_flags ?? {});
 const capsules = computed(() => subtitleCapsules(cardFlags.value));
 
-const hasEpisodeInUploadList = (list) =>
-  list.some((job) => detailInfo.value?.one_video_info?.some((item) => item.video_f_path === job.video_f_path));
-
 // 主列表重新拉取（如更新媒体库完成）后旧的明细作废；有列表标记时不用再逐卡请求
 watch(libraryListVersion, () => {
   detailInfo.value = null;
@@ -160,13 +162,6 @@ watch(libraryListVersion, () => {
     getPosterInfo();
   }
   if (props.data.sub_flags === undefined) {
-    getDetailInfo();
-  }
-});
-
-watch(subtitleUploadList, (val, oldVal) => {
-  const prev = oldVal ?? [];
-  if (hasEpisodeInUploadList(val) !== hasEpisodeInUploadList(prev)) {
     getDetailInfo();
   }
 });

@@ -6,14 +6,14 @@
     dense
     icon="upload"
     v-bind="$attrs"
-    :loading="isInQueue"
+    :loading="uploading"
     :label="dense ? '' : '上传字幕'"
-    :title="isInQueue ? '字幕处理中' : '上传字幕'"
+    :title="uploading ? '上传中' : '上传字幕'"
     @click="handleUploadClick"
   >
     <template v-slot:loading>
       <q-spinner :class="dense ? '' : 'on-left'" />
-      <template v-if="!dense">字幕处理中</template>
+      <template v-if="!dense">上传中</template>
     </template>
   </q-btn>
 
@@ -21,8 +21,7 @@
 </template>
 
 <script setup>
-import { ref, watch, watchEffect } from 'vue';
-import { getSubtitleUploadList, subtitleUploadList } from 'pages/library/use-library';
+import { ref, watch } from 'vue';
 import LibraryApi from 'src/api/LibraryApi';
 import { SystemMessage } from 'src/utils/message';
 
@@ -34,13 +33,11 @@ const props = defineProps({
   },
 });
 
+const emit = defineEmits(['uploaded']);
+
 const uploadFile = ref(null);
 const qFile = ref(null);
-const isInQueue = ref(false);
-
-watchEffect(() => {
-  isInQueue.value = subtitleUploadList.value.some((item) => item.video_f_path === props.path);
-});
+const uploading = ref(false);
 
 const handleUploadClick = () => {
   qFile.value.$el.click();
@@ -55,17 +52,20 @@ const upload = async () => {
   const formData = new FormData();
   formData.append('video_f_path', props.path);
   formData.append('file', file);
-  isInQueue.value = true;
-  const [, err] = await LibraryApi.uploadSubtitle(formData);
-  if (err) {
-    isInQueue.value = false;
-    SystemMessage.error(err?.response?.data?.message || err.message || '字幕上传失败');
-    return;
+  uploading.value = true;
+  try {
+    const [, err] = await LibraryApi.uploadSubtitle(formData);
+    if (err) {
+      SystemMessage.error(err?.response?.data?.message || err.message || '字幕上传失败');
+      return;
+    }
+    SystemMessage.success('字幕上传成功', {
+      timeout: 3000,
+    });
+    emit('uploaded');
+  } finally {
+    uploading.value = false;
   }
-  SystemMessage.success('字幕已加入处理队列，稍后会自动刷新结果', {
-    timeout: 3000,
-  });
-  await getSubtitleUploadList();
 };
 
 watch(uploadFile, () => {

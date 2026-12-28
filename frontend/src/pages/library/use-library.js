@@ -20,7 +20,6 @@ export const cardCacheWarming = ref(false);
 export const libraryListLoading = ref(true);
 
 export const libraryRefreshStatus = ref(null);
-export const subtitleUploadList = ref([]);
 export const timelineFixTasks = ref([]);
 
 export const refreshCacheLoading = computed(() => libraryRefreshStatus.value === 'running');
@@ -144,15 +143,6 @@ export const refreshLibrary = async () => {
   }
 };
 
-export const getSubtitleUploadList = async () => {
-  const [res, err] = await LibraryApi.getSubTitleQueueList();
-  if (err !== null) {
-    return false;
-  }
-  subtitleUploadList.value = res.jobs;
-  return true;
-};
-
 export const getTimelineFixTasks = async () => {
   // 校时状态只看最近一页的校时任务，不需要把任务列表全量拉下来
   const [res, err] = await LibraryApi.getTasks({ limit: 100, kind: 'timeline_fix' });
@@ -205,9 +195,8 @@ const waitForTimelineFixResult = async ({ taskId, deadline }) => {
 const ACTIVE_POLL_MS = 5000;
 const IDLE_POLL_MS = 30000;
 
-// 队列和校时任务都空闲时退避到 30s，有任务在跑时回到 5s
+// 有校时任务在跑时回到 5s，都空闲时退避到 30s
 const hasActiveQueueWork = () =>
-  subtitleUploadList.value.length > 0 ||
   timelineFixTasks.value.some((task) => task.status === 'pending' || task.status === 'running');
 
 export const useLibrary = () => {
@@ -217,7 +206,7 @@ export const useLibrary = () => {
   let queuePollStopped = false;
   const scheduleQueuePoll = (delay) => {
     queuePollTimer = setTimeout(async () => {
-      await Promise.all([getSubtitleUploadList(), getTimelineFixTasks()]);
+      await getTimelineFixTasks();
       if (queuePollStopped) {
         return;
       }
@@ -229,7 +218,6 @@ export const useLibrary = () => {
     warmUpOwners += 1;
     getLibraryList();
     getLibraryRefreshStatus();
-    getSubtitleUploadList();
     getTimelineFixTasks();
     checkLibraryRefreshStatus();
     scheduleQueuePoll(ACTIVE_POLL_MS);
