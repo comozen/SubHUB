@@ -28,7 +28,8 @@
 | ![影视列表](./screenshot/screenshot_list.png) | ![任务列表](./screenshot/screenshot_task.png) |
 | **字幕列表**<br>内封字幕轨逐条列出，语言 / 格式 / 变体一目了然 | **双语对照**<br>逐句核对时间码与译文，可重新生成 ASS |
 | ![字幕列表](./screenshot/screenshot_sub.png) | ![双语对照](./screenshot/screenshot_subreview.png) |
-| **字幕与弹幕搜索**<br>字幕站外链与弹幕候选一站直达 | ![字幕与弹幕搜索](./screenshot/screenshot_danmudown.png) |
+| **字幕与弹幕搜索**<br>字幕站外链与弹幕候选一站直达 | **字幕预览**<br>对已生成的字幕/弹幕播放预览 |
+| ![字幕与弹幕搜索](./screenshot/screenshot_danmudown.png) | ![字幕预览](./screenshot/screenshot_preview.png) |
 
 ## 与上游的关系
 
