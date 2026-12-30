@@ -21,6 +21,16 @@
 - **字幕工具链齐全**：单集 / 整季上传、ffsubsync 时间轴校准（自动备份 `.csf-bk`、可中止）、在线预览字幕、统一任务页管理翻译 / 校时 / 弹幕任务（进度、终止、删除、异常状态）；常规 / Emby / 与视频同名三种命名格式，常规命名按字幕内容给出 `.zh` / `.en` / `.zh-en` 等语言后缀。
 - **轻量自托管**：单个 Go 服务内嵌前端与 SQLite，镜像自带 ffmpeg / ffprobe / ffsubsync，不含 Chromium 与 OCR；配置本地保存，界面适配桌面与手机浏览器。
 
+## 界面预览
+
+| **影视列表**<br>卡片标出外挂弹幕 / 外挂中字 / 内封中字 | **任务列表**<br>翻译、校时、弹幕任务统一管理 |
+| --- | --- |
+| ![影视列表](./screenshot/screenshot_list.png) | ![任务列表](./screenshot/screenshot_task.png) |
+| **字幕列表**<br>内封字幕轨逐条列出，语言 / 格式 / 变体一目了然 | **双语对照**<br>逐句核对时间码与译文，可重新生成 ASS |
+| ![字幕列表](./screenshot/screenshot_sub.png) | ![双语对照](./screenshot/screenshot_subreview.png) |
+| **字幕与弹幕搜索**<br>字幕站外链与弹幕候选一站直达 | **字幕预览**<br>对已生成的字幕/弹幕播放预览 |
+| ![字幕与弹幕搜索](./screenshot/screenshot_danmudown.png) | ![字幕预览](./screenshot/screenshot_preview.png) |
+
 ## 与上游的关系
 
 当前仓库建立在 [ChineseSubFinder](https://github.com/ChineseSubFinder/ChineseSubFinder) 与 [narrator-z/ChineseSubFinder-optimization](https://github.com/narrator-z/ChineseSubFinder-optimization) 之上，媒体库扫描、字幕整理、时间轴处理与 WebUI 能力继承自原项目。上游已停止维护，本仓库将定位调整为字幕、弹幕管理与翻译，物理删除了整条字幕爬取链路：
