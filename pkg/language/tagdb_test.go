@@ -132,6 +132,29 @@ func TestLookupLanguageTagNativeNames(t *testing.T) {
 	}
 }
 
+// 显式书写系统：zhs/zht 这类非标写法归一后要带出简繁，靠推断的不算
+func TestLookupLanguageTagScript(t *testing.T) {
+
+	cases := map[string]string{
+		"zhs":     "hans",
+		"zht":     "hant",
+		"chs":     "hans",
+		"cht":     "hant",
+		"zh-Hans": "hans",
+		"zh-Hant": "hant",
+		"chi":     "",
+		"zh":      "",
+		"zh-TW":   "",
+		"eng":     "",
+	}
+
+	for raw, want := range cases {
+		if got := LookupLanguageTag(raw).Script; got != want {
+			t.Fatalf("%q script = %q，期望 %q", raw, got, want)
+		}
+	}
+}
+
 func TestLookupLanguageTagAliasesAndChinese(t *testing.T) {
 
 	cases := []struct {
@@ -149,6 +172,8 @@ func TestLookupLanguageTagAliasesAndChinese(t *testing.T) {
 		{"zh-TW", "zh-TW", "中文", true, true},
 		{"chs", "zh-Hans", "简体中文", true, true},
 		{"cht", "zh-Hant", "繁体中文", true, true},
+		{"zhs", "zh-Hans", "简体中文", true, true},
+		{"zht", "zh-Hant", "繁体中文", true, true},
 		{"cn", "zh-Hans", "简体中文", true, true},
 		{"tw", "zh-Hant", "繁体中文", true, true},
 		{"und", "", UnknownLanguageChineseName, false, false},

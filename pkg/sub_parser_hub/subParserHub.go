@@ -11,7 +11,6 @@ import (
 	"github.com/comozen/SubHUB/pkg/ifaces"
 	"github.com/comozen/SubHUB/pkg/language"
 	"github.com/comozen/SubHUB/pkg/types/common"
-	languageConst "github.com/comozen/SubHUB/pkg/types/language"
 	"github.com/comozen/SubHUB/pkg/types/subparser"
 	"github.com/sirupsen/logrus"
 )
@@ -185,58 +184,6 @@ func IsSubExtWanted(subName string) bool {
 	}
 }
 
-// IsEmbySubCodecWanted 浠?Emby api 鎷垮埌瀛楀箷鐨?sub 绫诲瀷 string (Codec) 鏄惁鏄鍚堟湰绋嬪簭瑕佹眰鐨?
-func IsEmbySubCodecWanted(inSubCodec string) bool {
-
-	tmpString := strings.ToLower(inSubCodec)
-	if tmpString == common.SubTypeSRT ||
-		tmpString == common.SubTypeASS ||
-		tmpString == common.SubTypeSSA {
-		return true
-	}
-
-	return false
-}
-
-// IsEmbySubChineseLangStringWanted 鏄惁鏄?Emby 鑷繁瑙ｆ瀽鍑烘潵鐨勪腑鏂囪瑷€绫诲瀷
-func IsEmbySubChineseLangStringWanted(inLangString string) bool {
-
-	isWanted := false
-
-	tmpString := strings.ToLower(inLangString)
-	nextString := tmpString
-	spStrings := strings.Split(tmpString, "[")
-	if len(spStrings) > 1 {
-		// 鍘婚櫎 chi[xunlie] 绫讳技鐨勬爣璁?
-		nextString = spStrings[0]
-	} else {
-		// 鍘婚櫎 chinese锛堢畝鑻?zimuku锛?
-		spStrings = strings.Split(tmpString, "(")
-		if len(spStrings) > 1 {
-			nextString = spStrings[0]
-		}
-	}
-
-	// 鍏堝垽鏂?ISO 鏍囧噯鐨勫拰鍙樼鐨勬敮鎸佸垪琛紝浠呬粎鏄腑鏂囩殑
-	if language.IsSupportISOChineseString(nextString) {
-		isWanted = true
-	}
-
-	// 鍐嶅垽鏂箣鍓嶆敮鎸佺殑鍒楄〃
-	switch nextString {
-	case languageConst.Emby_chinese_chs,
-		languageConst.Emby_chinese_cht,
-		languageConst.Emby_chinese_chi:
-		// chi chs cht
-		isWanted = true
-	case replaceLangString(languageConst.Emby_chinese):
-		// chinese锛岃繖涓瘮杈冪壒娈婏紝鏄湰绋嬪簭瀹氫箟鐨?chinese 鐨勫瓧娈碉紝鍐?Emby API 涓嬬壒娈婄殑瀛楀箷鍛藉悕瀛楁
-		isWanted = true
-	}
-
-	return isWanted
-}
-
 // SearchMatchedSubFile 鎼滅储绗﹀悎鍚庣紑鍚嶇殑瀛楀箷鏂囦欢
 func SearchMatchedSubFile(log *logrus.Logger, dir string) ([]string, error) {
 
@@ -270,11 +217,4 @@ func SearchMatchedSubFile(log *logrus.Logger, dir string) ([]string, error) {
 		}
 	}
 	return fileFullPathList, nil
-}
-
-func replaceLangString(inString string) string {
-	tmpString := strings.ToLower(inString)
-	one := strings.ReplaceAll(tmpString, ".", "")
-	two := strings.ReplaceAll(one, "_", "")
-	return two
 }

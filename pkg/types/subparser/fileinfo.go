@@ -107,7 +107,7 @@ func (f FileInfo) GetTimeFormat() string {
 func (f FileInfo) GetDialogueExContent(index int) string {
 
 	switch f.Lang {
-	case language.ChineseSimple, language.ChineseTraditional,
+	case language.Chinese, language.ChineseSimple, language.ChineseTraditional,
 		language.ChineseSimpleJapanese, language.ChineseSimpleKorean,
 		language.ChineseTraditionalJapanese, language.ChineseTraditionalKorean:
 		// 带有中文的，但是又不是中英的

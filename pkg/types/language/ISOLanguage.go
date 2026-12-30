@@ -29,17 +29,7 @@ const (
 )
 
 const (
-	ISO_639_2B_Chinese  = "chi"
-	ISO_639_2B_English  = "eng"
-	ISO_639_2B_Korean   = "kor"
-	ISO_639_2B_Japanese = "jpn"
-)
-
-const (
-	ISO_639_3_Chinese  = "zho"
-	ISO_639_3_English  = "eng"
-	ISO_639_3_Korean   = "kor"
-	ISO_639_3_Japanese = "jpn"
+	ISO_639_2B_Chinese = "chi"
 )
 
 const (

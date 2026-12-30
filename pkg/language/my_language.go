@@ -61,7 +61,8 @@ func LangConverter4Sub_Supplier(subLang string) language.MyLanguage {
 // HasChineseLang 是否包含中文
 func HasChineseLang(lan language.MyLanguage) bool {
 	switch lan {
-	case language.ChineseSimple,
+	case language.Chinese,
+		language.ChineseSimple,
 		language.ChineseTraditional,
 
 		language.ChineseSimpleEnglish,
@@ -102,6 +103,9 @@ func Lang2ChineseString(lan language.MyLanguage) string {
 	case language.Unknown:
 		// 未知语言
 		return language.MathLangChnUnknown
+	case language.Chinese:
+		// 中文，未标注简繁
+		return language.MatchLangChn
 	case language.ChineseSimple:
 		// 简体中文
 		return language.MatchLangChs
@@ -147,6 +151,9 @@ func ChineseString2Lang(chineseStr string) language.MyLanguage {
 	case language.MathLangChnUnknown:
 		// 未知语言
 		return language.Unknown
+	case language.MatchLangChn:
+		// 中文，未标注简繁
+		return language.Chinese
 	case language.MatchLangChs:
 		// 简体中文
 		return language.ChineseSimple

@@ -190,12 +190,20 @@ export const embeddedSubMainName = (sub) => {
 
 /**
  * 列表行副标题：简繁标记（简体/繁体）与括号变体（SDH/Stripped/Forced）
- * @param {{title: string}} sub
+ * 简繁优先取轨标题，标题没写时用语言标签里显式标注的书写系统
+ * @param {{language_script?: string, title: string}} sub
  * @returns {string}
  */
 export const embeddedSubSubtitle = (sub) => {
   const { variants, scripts } = splitEmbeddedTitle(sub.title || '');
-  return [...scripts.map((code) => embeddedScriptLabels[code]), ...variants].join(' · ');
+  const scriptCodes = new Set(scripts);
+  if (sub.language_script) {
+    scriptCodes.add(sub.language_script);
+  }
+  const scriptLabels = ['hans', 'hant']
+    .filter((code) => scriptCodes.has(code))
+    .map((code) => embeddedScriptLabels[code]);
+  return [...scriptLabels, ...variants].join(' · ');
 };
 
 /**

@@ -16,11 +16,13 @@ const (
 	Korean                                       // 韩语
 	ChineseSimpleKorean                          // 简韩双语字幕
 	ChineseTraditionalKorean                     // 繁韩双语字幕
+	Chinese                                      // 中文，未标注简繁
 )
 
 const (
 	MathLangChnUnknown = "未知语言"
 	MatchLangDouble    = "双语"
+	MatchLangChn       = "中文"
 	MatchLangChs       = "简"
 	MatchLangCht       = "繁"
 	MatchLangChsEn     = "简英"
@@ -36,6 +38,9 @@ const (
 
 func (l MyLanguage) String() string {
 	switch l {
+	case Chinese:
+		// 中文
+		return MatchLangChn
 	case ChineseSimple:
 		// 简
 		return MatchLangChs

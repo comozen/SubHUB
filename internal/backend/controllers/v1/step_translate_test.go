@@ -38,9 +38,18 @@ func TestIsChineseLanguage(t *testing.T) {
 		{"chi", true},
 		{"zho", true},
 		{"cmn", true},
+		{"yue", true},
 		{"ZH", true},
+		{"zh-hans", true},
+		{"cn", true},
+		{"tw", true},
+		{"chs", true},
+		{"cht", true},
+		{"zhs", true},
+		{"zht", true},
 		{"en", false},
 		{"eng", false},
+		{"jpn", false},
 		{"", false},
 	}
 

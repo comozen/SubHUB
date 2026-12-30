@@ -552,14 +552,16 @@ func (cb *ControllerBase) probeEmbeddedSubs(videoFPath string) []backend2.Embedd
 
 	out := make([]backend2.EmbeddedSubInfo, 0, len(subs))
 	for _, sub := range subs {
+		tagInfo := language.LookupLanguageTag(sub.Language)
 		out = append(out, backend2.EmbeddedSubInfo{
-			Index:        sub.Index,
-			Codec:        sub.Codec,
-			Language:     sub.Language,
-			LanguageName: language.LookupLanguageTag(sub.Language).Native,
-			Title:        sub.Title,
-			IsDefault:    sub.IsDefault,
-			IsForced:     sub.IsForced,
+			Index:          sub.Index,
+			Codec:          sub.Codec,
+			Language:       sub.Language,
+			LanguageName:   tagInfo.Native,
+			LanguageScript: tagInfo.Script,
+			Title:          sub.Title,
+			IsDefault:      sub.IsDefault,
+			IsForced:       sub.IsForced,
 		})
 	}
 
@@ -663,7 +665,9 @@ func fillEmbeddedSubLanguages(subs []backend2.EmbeddedSubInfo) []backend2.Embedd
 	out := make([]backend2.EmbeddedSubInfo, len(subs))
 	copy(out, subs)
 	for i := range out {
-		out[i].LanguageName = language.LookupLanguageTag(out[i].Language).Native
+		tagInfo := language.LookupLanguageTag(out[i].Language)
+		out[i].LanguageName = tagInfo.Native
+		out[i].LanguageScript = tagInfo.Script
 	}
 	return out
 }

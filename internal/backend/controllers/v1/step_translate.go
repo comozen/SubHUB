@@ -14,7 +14,6 @@ import (
 	"github.com/comozen/SubHUB/pkg/language"
 	"github.com/comozen/SubHUB/pkg/settings"
 	"github.com/comozen/SubHUB/pkg/sub_helper"
-	language2 "github.com/comozen/SubHUB/pkg/types/language"
 )
 
 // translateStep 入库后自动翻译内封字幕轨
@@ -159,32 +158,14 @@ func isChineseSubTrackInfo(languageISO, title string) bool {
 	return false
 }
 
+// isChineseLanguage 语言标签是否表示中文，与界面展示同源，都走 tagdb
 func isChineseLanguage(iso string) bool {
-
-	switch language.ISOString2SupportLang(iso) {
-	case language2.ChineseSimple, language2.ChineseTraditional,
-		language2.ChineseSimpleEnglish, language2.ChineseTraditionalEnglish,
-		language2.ChineseSimpleJapanese, language2.ChineseTraditionalJapanese,
-		language2.ChineseSimpleKorean, language2.ChineseTraditionalKorean:
-		return true
-	}
-	switch strings.ToLower(strings.TrimSpace(iso)) {
-	case "zh", "chi", "zho", "cmn", "yue", "cn", "tw", "hk", "sg", "mo":
-		return true
-	}
-	return false
+	return language.LookupLanguageTag(iso).IsChinese
 }
 
+// isEnglishLanguage 语言标签是否表示英文，与界面展示同源，都走 tagdb
 func isEnglishLanguage(iso string) bool {
-
-	if language.ISOString2SupportLang(iso) == language2.English {
-		return true
-	}
-	switch strings.ToLower(strings.TrimSpace(iso)) {
-	case "en", "eng":
-		return true
-	}
-	return false
+	return language.LookupLanguageTag(iso).IsEnglish
 }
 
 // pickSourceStream 在非中文文本轨里选源，英文优先，其次默认轨、强制轨
