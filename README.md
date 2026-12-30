@@ -23,8 +23,9 @@
 
 ## 界面预览
 
-| **影视列表**<br>卡片标出外挂弹幕 / 外挂中字 / 内封中字 | **任务列表**<br>翻译、校时、弹幕任务统一管理 |
+|  |  |
 | --- | --- |
+| **影视列表**<br>卡片标出外挂弹幕 / 外挂中字 / 内封中字 | **任务列表**<br>翻译、校时、弹幕任务统一管理 |
 | ![影视列表](./screenshot/screenshot_list.png) | ![任务列表](./screenshot/screenshot_task.png) |
 | **字幕列表**<br>内封字幕轨逐条列出，语言 / 格式 / 变体一目了然 | **双语对照**<br>逐句核对时间码与译文，可重新生成 ASS |
 | ![字幕列表](./screenshot/screenshot_sub.png) | ![双语对照](./screenshot/screenshot_subreview.png) |
