@@ -83,7 +83,7 @@ func (f Formatter) IsMatchThisFormat(subName string) (bool, string, string, lang
 	extraSubPreName = ""
 	// 这里有一个点，是直接从 zh zho ch 去转换成中文语言就行了，还是要做字幕的语言识别
 	// 目前倾向于这里用后面的逻辑
-	subLang = language.ISOString2SupportLang(subLangStr)
+	subLang = normalSuffixToLang(subLangStr)
 	// 这里可能是拿到的是文件的全路径，那么就可以读取文件内容去判断文件的语言
 	if pkg.IsFile(subName) == true {
 		bok, fileInfo, err := f.subParser.DetermineFileTypeFromFile(subName)
@@ -112,9 +112,46 @@ func (f Formatter) GenerateMixSubNameBase(fileNameWithOutExt, subExt string, sub
 	nowSubExt := strings.ReplaceAll(subExt, subparser.Sub_Ext_Mark_Default, "")
 	nowSubExt = strings.ReplaceAll(nowSubExt, subparser.Sub_Ext_Mark_Forced, "")
 
-	subNewName := fileNameWithOutExt + "." + language2.ISO_639_1_Chinese + nowSubExt
-	subNewNameWithDefault := fileNameWithOutExt + "." + language2.ISO_639_1_Chinese + subparser.Sub_Ext_Mark_Default + nowSubExt
-	subNewNameWithForced := fileNameWithOutExt + "." + language2.ISO_639_1_Chinese + subparser.Sub_Ext_Mark_Forced + nowSubExt
+	subNewName := fileNameWithOutExt + "." + normalSubLangSuffix(subLang) + nowSubExt
+	subNewNameWithDefault := fileNameWithOutExt + "." + normalSubLangSuffix(subLang) + subparser.Sub_Ext_Mark_Default + nowSubExt
+	subNewNameWithForced := fileNameWithOutExt + "." + normalSubLangSuffix(subLang) + subparser.Sub_Ext_Mark_Forced + nowSubExt
 
 	return subNewName, subNewNameWithDefault, subNewNameWithForced
+}
+
+// normalSubLangSuffix 常规命名的语言段：中英/中日/中韩双语给组合后缀，英日韩各自后缀，
+// 中文（简/繁/中性）和检测不出的都兜底 .zh
+func normalSubLangSuffix(subLang language2.MyLanguage) string {
+
+	switch subLang {
+	case language2.English:
+		return language2.ISO_639_1_English
+	case language2.Japanese:
+		return language2.ISO_639_1_Japanese
+	case language2.Korean:
+		return language2.ISO_639_1_Korean
+	case language2.ChineseSimpleEnglish, language2.ChineseTraditionalEnglish:
+		return language2.SubSuffixZhEn
+	case language2.ChineseSimpleJapanese, language2.ChineseTraditionalJapanese:
+		return language2.SubSuffixZhJa
+	case language2.ChineseSimpleKorean, language2.ChineseTraditionalKorean:
+		return language2.SubSuffixZhKo
+	default:
+		return language2.ISO_639_1_Chinese
+	}
+}
+
+// normalSuffixToLang 从常规命名后缀反解语言，后缀不分简繁，双语按简体双语占位
+func normalSuffixToLang(suffix string) language2.MyLanguage {
+
+	switch strings.ToLower(suffix) {
+	case language2.SubSuffixZhEn:
+		return language2.ChineseSimpleEnglish
+	case language2.SubSuffixZhJa:
+		return language2.ChineseSimpleJapanese
+	case language2.SubSuffixZhKo:
+		return language2.ChineseSimpleKorean
+	default:
+		return language.ISOString2SupportLang(suffix)
+	}
 }

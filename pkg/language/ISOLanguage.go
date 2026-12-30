@@ -65,6 +65,10 @@ func ISOSupportRegexRule() string {
 
 	isoISORegString = language2.RegISORuleFront
 
+	isoISORegString += addISORegSubLangString(language2.SubSuffixZhEn)
+	isoISORegString += addISORegSubLangString(language2.SubSuffixZhJa)
+	isoISORegString += addISORegSubLangString(language2.SubSuffixZhKo)
+
 	isoISORegString += addISORegSubLangString(language2.ChineseISO_Hans)
 	isoISORegString += addISORegSubLangString(language2.ChineseISO_Hant)
 	isoISORegString += addISORegSubLangString(language2.ChineseISO_CN)

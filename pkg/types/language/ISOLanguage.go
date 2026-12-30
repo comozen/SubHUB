@@ -32,6 +32,13 @@ const (
 	ISO_639_2B_Chinese = "chi"
 )
 
+// 常规字幕命名里的双语后缀，表示中文 + 另一种语言，不分简繁
+const (
+	SubSuffixZhEn = "zh-en"
+	SubSuffixZhJa = "zh-ja"
+	SubSuffixZhKo = "zh-ko"
+)
+
 const (
 	RegISORuleFront = `(?mi)\.(`
 	RegISORuleEnd   = `)(\.\S+)`
