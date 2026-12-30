@@ -45,7 +45,7 @@
               v-ripple
               class="csf-drawer-row"
               :title="item.title ?? '点击预览字幕内容'"
-              @click="item.embedded ? emit('preview-embedded', item.sub) : emit('preview', item.url)"
+              @click="openItem(item)"
             >
               <q-item-section side class="csf-drawer-row__index">{{ item.label }}</q-item-section>
 
@@ -55,7 +55,9 @@
               </q-item-section>
 
               <q-item-section v-if="item.embedded" side class="csf-drawer-row__ops">
+                <span v-if="item.readonly" class="csf-chip">只读</span>
                 <q-btn
+                  v-else
                   class="csf-btn-soft"
                   color="primary"
                   icon="auto_awesome"
@@ -217,13 +219,25 @@ const groups = computed(() => {
         label: `${sub.index}.`,
         name: embeddedSubMainName(sub),
         subtitle: embeddedSubSubtitle(sub),
-        title: `${embeddedSubTitle(sub)}，点击预览内容`,
+        title: sub.read_only
+          ? `${embeddedSubTitle(sub)}，只读位图字幕，点击预览内容`
+          : `${embeddedSubTitle(sub)}，点击预览内容`,
         embedded: true,
+        readonly: Boolean(sub.read_only),
         sub,
       })),
     },
   ];
 });
+
+// 位图轨也可以点开视频预览，只是不能翻译
+const openItem = (item) => {
+  if (item.embedded) {
+    emit('preview-embedded', item.sub);
+  } else {
+    emit('preview', item.url);
+  }
+};
 
 const hint = computed(() => {
   const parts = [];

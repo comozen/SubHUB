@@ -79,132 +79,28 @@ export const groupSubtitles = (urlList = []) => {
   return groups.filter((group) => group.items.length > 0);
 };
 
-// 轨标题里可识别的变体词，只有整个括号内容都由这些词组成才会被抽成副标题，
-// 避免把「Modern Greek (1453-)」「Spanish (Latin America)」这类说明也抽出来
-const embeddedTitleVariantTokens = new Set([
-  'sdh',
-  'cc',
-  'hi',
-  'forced',
-  'stripped',
-  'commentary',
-  'dub',
-  'dubbed',
-  'full',
-  'signs',
-  'songs',
-  'textless',
-]);
-
-// 简繁标记的各种写法，中英文和旧编码都收，统一成 hans/hant
-const embeddedScriptTokenCodes = {
-  简体中文: 'hans',
-  简体: 'hans',
-  简中: 'hans',
-  简: 'hans',
-  簡體中文: 'hans',
-  簡體: 'hans',
-  簡中: 'hans',
-  簡: 'hans',
-  simplified: 'hans',
-  hans: 'hans',
-  chs: 'hans',
-  繁體中文: 'hant',
-  繁体中文: 'hant',
-  繁體: 'hant',
-  繁体: 'hant',
-  繁中: 'hant',
-  正體: 'hant',
-  正体: 'hant',
-  繁: 'hant',
-  traditional: 'hant',
-  hant: 'hant',
-  cht: 'hant',
-};
-
-const embeddedScriptLabels = {
-  hans: '简体',
-  hant: '繁体',
-};
-
-const embeddedScriptPattern =
-  /簡體中文|簡體|簡中|简体中文|简体|简中|繁體中文|繁体中文|繁體|繁体|繁中|正體|正体|簡|简|繁|\b(?:simplified|traditional|hans|hant|chs|cht)\b/gi;
-
-/**
- * 拆开轨标题里的结构化信息：
- * English (SDH) → { base: 'English', variants: ['SDH'], scripts: [] }
- * Simplified, Chinese → { base: 'Chinese', variants: [], scripts: ['hans'] }
- * @param {string} title
- * @returns {{base: string, variants: string[], scripts: string[]}}
- */
-export const splitEmbeddedTitle = (title = '') => {
-  const scriptCodes = new Set();
-  // 先抽简繁标记，它们不总在括号里（「简体」「Simplified, Chinese」）
-  const withoutScripts = title
-    .replace(embeddedScriptPattern, (token) => {
-      const code = embeddedScriptTokenCodes[token.toLowerCase()];
-      if (code) {
-        scriptCodes.add(code);
-      }
-      return '';
-    })
-    .replace(/\(\s*\)|\[\s*\]|（\s*）|［\s*］|【\s*】|{\s*}|｛\s*｝/g, '');
-
-  const bracketPattern = /[(（[［【{｛]([^()（）[\]［］【】{}｛｝]*)[)）\]］】}｝]/g;
-  const variants = [];
-  const base = withoutScripts
-    .replace(bracketPattern, (whole, content) => {
-      const tokens = content
-        .toLowerCase()
-        .split(/[^a-z0-9]+/)
-        .filter(Boolean);
-      if (tokens.length > 0 && tokens.every((token) => embeddedTitleVariantTokens.has(token))) {
-        variants.push(content.trim());
-        return '';
-      }
-      return whole;
-    })
-    .replace(/\s{2,}/g, ' ')
-    .replace(/^[\s,，、·|\-/&+;]+|[\s,，、·|\-/&+;]+$/g, '');
-
-  const scripts = ['hans', 'hant'].filter((code) => scriptCodes.has(code));
-  return { base, variants, scripts };
-};
-
 // 后端语言标签库给出的中文名优先，旧缓存没有这个字段时退回原始标签
 const embeddedSubLanguageLabel = (sub) => sub.language_name || sub.language || '未标注语言';
 
 /**
- * 列表行主标题：简繁标记和括号变体都抽走，只留语言、编码和剩余标题
- * @param {{language: string, codec: string, title: string}} sub
+ * 列表行主标题：语言自称 · codec · 规范化中文名（简体中文/中英双语/韩语…）
+ * @param {{language: string, language_name?: string, codec: string, display_name?: string}} sub
  * @returns {string}
  */
 export const embeddedSubMainName = (sub) => {
   const parts = [embeddedSubLanguageLabel(sub), sub.codec];
-  const { base } = splitEmbeddedTitle(sub.title || '');
-  if (base) {
-    parts.push(base);
+  if (sub.display_name) {
+    parts.push(sub.display_name);
   }
   return parts.join(' · ');
 };
 
 /**
- * 列表行副标题：简繁标记（简体/繁体）与括号变体（SDH/Stripped/Forced）
- * 简繁优先取轨标题，标题没写时用语言标签里显式标注的书写系统
- * @param {{language_script?: string, title: string}} sub
+ * 列表行副标题：括号里的变体（SDH/Stripped/Forced 等），简繁已并入主标题第三段
+ * @param {{title_variants?: string[]}} sub
  * @returns {string}
  */
-export const embeddedSubSubtitle = (sub) => {
-  const { variants, scripts } = splitEmbeddedTitle(sub.title || '');
-  const scriptCodes = new Set(scripts);
-  if (sub.language_script) {
-    scriptCodes.add(sub.language_script);
-  }
-  const scriptLabels = ['hans', 'hant']
-    .filter((code) => scriptCodes.has(code))
-    .map((code) => embeddedScriptLabels[code]);
-  return [...scriptLabels, ...variants].join(' · ');
-};
+export const embeddedSubSubtitle = (sub) => (sub.title_variants || []).join(' · ');
 
 /**
  * 内封字幕轨的完整描述，用于悬停提示

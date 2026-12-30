@@ -352,7 +352,7 @@ func (cb *ControllerBase) OneMovieSubs(c *gin.Context) {
 	movieSubsInfo := backend2.MovieSubsInfo{
 		SubUrlList:         make([]string, 0),
 		SubFPathList:       append(make([]string, 0), subFPathList...),
-		EmbeddedSubs:       fillEmbeddedSubLanguages(cacheEntry.EmbeddedSubs),
+		EmbeddedSubs:       fillEmbeddedSubDisplay(cacheEntry.EmbeddedSubs),
 		HasExternalChinese: hasExternalChinese,
 		HasEmbeddedChinese: hasEmbeddedChinese,
 		HasDanmaku:         hasDanmaku,
@@ -404,7 +404,7 @@ func (cb *ControllerBase) OneSeriesSubs(c *gin.Context) {
 
 	for i := range seasonInfo.OneVideoInfos {
 		videoInfo := &seasonInfo.OneVideoInfos[i]
-		videoInfo.EmbeddedSubs = fillEmbeddedSubLanguages(videoInfo.EmbeddedSubs)
+		videoInfo.EmbeddedSubs = fillEmbeddedSubDisplay(videoInfo.EmbeddedSubs)
 		videoInfo.HasExternalChinese, videoInfo.HasEmbeddedChinese, videoInfo.HasDanmaku =
 			subtitleFlags(videoInfo.SubFPathList, videoInfo.EmbeddedSubs)
 		videoInfo.HasEmbeddedSub = len(videoInfo.EmbeddedSubs) > 0
@@ -544,7 +544,7 @@ func (cb *ControllerBase) warmUpSeriesSubCache(rootDirPath string) {
 
 // probeEmbeddedSubs 探测失败时降级为空列表，不影响字幕列表本身
 func (cb *ControllerBase) probeEmbeddedSubs(videoFPath string) []backend2.EmbeddedSubInfo {
-	subs, err := ffmpeg_helper.ProbeEmbeddedTextSubs(videoFPath)
+	subs, err := ffmpeg_helper.ProbeEmbeddedSubs(videoFPath)
 	if err != nil {
 		cb.log.Warningln("probeEmbeddedSubs", videoFPath, err)
 		return make([]backend2.EmbeddedSubInfo, 0)
@@ -553,15 +553,18 @@ func (cb *ControllerBase) probeEmbeddedSubs(videoFPath string) []backend2.Embedd
 	out := make([]backend2.EmbeddedSubInfo, 0, len(subs))
 	for _, sub := range subs {
 		tagInfo := language.LookupLanguageTag(sub.Language)
+		titleInfo := language.ParseSubTitle(sub.Title)
 		out = append(out, backend2.EmbeddedSubInfo{
-			Index:          sub.Index,
-			Codec:          sub.Codec,
-			Language:       sub.Language,
-			LanguageName:   tagInfo.Native,
-			LanguageScript: tagInfo.Script,
-			Title:          sub.Title,
-			IsDefault:      sub.IsDefault,
-			IsForced:       sub.IsForced,
+			Index:         sub.Index,
+			Codec:         sub.Codec,
+			Language:      sub.Language,
+			LanguageName:  tagInfo.Native,
+			Title:         sub.Title,
+			TitleVariants: titleInfo.Variants,
+			DisplayName:   language.SubDisplayName(tagInfo, sub.Title, titleInfo),
+			IsDefault:     sub.IsDefault,
+			IsForced:      sub.IsForced,
+			ReadOnly:      sub.ReadOnly,
 		})
 	}
 
@@ -569,7 +572,7 @@ func (cb *ControllerBase) probeEmbeddedSubs(videoFPath string) []backend2.Embedd
 }
 
 // subtitleFlags 界面胶囊用的字幕状态，判定口径与翻译选源共用：
-// 外挂中字排除弹幕，内封中字看语言标签和标题
+// 外挂中字排除弹幕，内封中字看语言标签和标题，只读位图轨不参与判定
 func subtitleFlags(subFPathList []string, embeddedSubs []backend2.EmbeddedSubInfo) (hasExternalChinese, hasEmbeddedChinese, hasDanmaku bool) {
 
 	for _, subFPath := range subFPathList {
@@ -583,6 +586,9 @@ func subtitleFlags(subFPathList []string, embeddedSubs []backend2.EmbeddedSubInf
 	}
 
 	for _, sub := range embeddedSubs {
+		if sub.ReadOnly {
+			continue
+		}
 		if isChineseSubTrackInfo(sub.Language, sub.Title) {
 			hasEmbeddedChinese = true
 			break
@@ -654,9 +660,9 @@ func seriesSubFlags(oneVideoInfos []backend2.OneVideoInfo) *backend2.CardSubFlag
 	return &flags
 }
 
-// fillEmbeddedSubLanguages 按当前语言库重算展示名，只查表不重新探测，
-// 缓存里的旧条目（包括之前存的其它语言名）也会被纠正
-func fillEmbeddedSubLanguages(subs []backend2.EmbeddedSubInfo) []backend2.EmbeddedSubInfo {
+// fillEmbeddedSubDisplay 按当前语言库和轨标题解析重算展示字段，只查表不重新探测，
+// 缓存里的旧条目（包括之前存的其它语言名、没有拆分字段的）也会被纠正
+func fillEmbeddedSubDisplay(subs []backend2.EmbeddedSubInfo) []backend2.EmbeddedSubInfo {
 
 	if len(subs) == 0 {
 		return subs
@@ -667,7 +673,10 @@ func fillEmbeddedSubLanguages(subs []backend2.EmbeddedSubInfo) []backend2.Embedd
 	for i := range out {
 		tagInfo := language.LookupLanguageTag(out[i].Language)
 		out[i].LanguageName = tagInfo.Native
-		out[i].LanguageScript = tagInfo.Script
+
+		titleInfo := language.ParseSubTitle(out[i].Title)
+		out[i].TitleVariants = titleInfo.Variants
+		out[i].DisplayName = language.SubDisplayName(tagInfo, out[i].Title, titleInfo)
 	}
 	return out
 }

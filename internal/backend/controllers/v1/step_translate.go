@@ -55,7 +55,7 @@ func (s *translateStep) ShouldRun(ev automation.Event) (bool, string) {
 		return false, "已有外挂中文字幕"
 	}
 
-	subs, err := ffmpeg_helper.ProbeEmbeddedTextSubs(ev.VideoFPath)
+	subs, err := textEmbeddedSubs(ev.VideoFPath)
 	if err != nil {
 		return false, "内封字幕轨探测失败：" + err.Error()
 	}
@@ -76,7 +76,7 @@ func (s *translateStep) ShouldRun(ev automation.Event) (bool, string) {
 
 func (s *translateStep) Run(ctx context.Context, ev automation.Event) error {
 
-	subs, err := ffmpeg_helper.ProbeEmbeddedTextSubs(ev.VideoFPath)
+	subs, err := textEmbeddedSubs(ev.VideoFPath)
 	if err != nil {
 		return err
 	}
@@ -149,13 +149,11 @@ func isChineseSubTrackInfo(languageISO, title string) bool {
 	if isChineseLanguage(languageISO) {
 		return true
 	}
-	title = strings.ToLower(title)
-	for _, keyword := range []string{"中文", "简体", "繁体", "简英", "中英", "国语", "中字", "chinese", "mandarin"} {
-		if strings.Contains(title, keyword) {
-			return true
-		}
+	if language.TitleHasChineseKeyword(title) {
+		return true
 	}
-	return false
+	// 标题里写明简体/繁体（含 chs/cht/simplified/traditional 等写法）也算中文
+	return len(language.ParseSubTitle(title).Scripts) > 0
 }
 
 // isChineseLanguage 语言标签是否表示中文，与界面展示同源，都走 tagdb
@@ -168,13 +166,29 @@ func isEnglishLanguage(iso string) bool {
 	return language.LookupLanguageTag(iso).IsEnglish
 }
 
+// textEmbeddedSubs 探测内封字幕轨并剔除只读位图轨，翻译只处理文本型字幕
+func textEmbeddedSubs(videoFPath string) ([]ffmpeg_helper.EmbeddedSubInfo, error) {
+
+	subs, err := ffmpeg_helper.ProbeEmbeddedSubs(videoFPath)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]ffmpeg_helper.EmbeddedSubInfo, 0, len(subs))
+	for _, sub := range subs {
+		if sub.ReadOnly == false {
+			out = append(out, sub)
+		}
+	}
+	return out, nil
+}
+
 // pickSourceStream 在非中文文本轨里选源，英文优先，其次默认轨、强制轨
 func pickSourceStream(subs []ffmpeg_helper.EmbeddedSubInfo) int {
 
 	best := -1
 	bestScore := -1
 	for _, sub := range subs {
-		if isChineseSubTrack(sub) {
+		if sub.ReadOnly || isChineseSubTrack(sub) {
 			continue
 		}
 		score := 0

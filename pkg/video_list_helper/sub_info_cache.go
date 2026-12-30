@@ -17,6 +17,9 @@ const subInfoCacheFileName = "sub_info_cache.json"
 // 连续加载页面时会产生大量写入，攒一下再落盘
 const subInfoCacheFlushDelay = 500 * time.Millisecond
 
+// 内封轨探测结果里加了只读位图轨，旧缓存没有这些条目，版本号不一致时整份丢弃重建
+const subInfoCacheVersion = 1
+
 // MovieSubCacheEntry 只存物理路径，URL 每次按 pathUrlMap 现算，避免缓存过期
 type MovieSubCacheEntry struct {
 	SubFPathList []string                   `json:"sub_f_path_list"`
@@ -24,8 +27,9 @@ type MovieSubCacheEntry struct {
 }
 
 type subInfoCacheFile struct {
-	Movies map[string]MovieSubCacheEntry   `json:"movies"`
-	Series map[string]*backend2.SeasonInfo `json:"series"`
+	Version int                             `json:"version"`
+	Movies  map[string]MovieSubCacheEntry   `json:"movies"`
+	Series  map[string]*backend2.SeasonInfo `json:"series"`
 }
 
 // SubInfoCache 视频字幕信息（本地字幕文件 + 内封字幕轨）的落盘缓存，
@@ -86,6 +90,10 @@ func (c *SubInfoCache) load() {
 	data := subInfoCacheFile{}
 	if err = json.Unmarshal(content, &data); err != nil {
 		c.log.Errorln("SubInfoCache.load unmarshal", err)
+		return
+	}
+	if data.Version != subInfoCacheVersion {
+		c.log.Infoln("SubInfoCache.load version mismatch, rebuild cache:", data.Version)
 		return
 	}
 
@@ -244,8 +252,9 @@ func (c *SubInfoCache) flushLocked() {
 	c.dirty = false
 
 	content, err := json.Marshal(subInfoCacheFile{
-		Movies: c.movies,
-		Series: c.series,
+		Version: subInfoCacheVersion,
+		Movies:  c.movies,
+		Series:  c.series,
 	})
 	if err != nil {
 		c.log.Errorln("SubInfoCache.flush marshal", err)

@@ -94,3 +94,27 @@ func TestPickSourceStream(t *testing.T) {
 		t.Fatalf("expected -1 for empty subs, got %d", got)
 	}
 }
+
+func TestIsChineseSubTrackInfo(t *testing.T) {
+	cases := []struct {
+		iso   string
+		title string
+		want  bool
+	}{
+		{"chi", "", true},
+		{"eng", "", false},
+		{"", "简体中字", true},
+		{"", "Chinese", true},
+		{"", "Mandarin", true},
+		{"", "English (SDH)", false},
+		{"", "Modern Greek (1453-)", false},
+		{"", "CHS", true},
+		{"", "Traditional", true},
+		{"eng", "chs", true},
+	}
+	for _, one := range cases {
+		if got := isChineseSubTrackInfo(one.iso, one.title); got != one.want {
+			t.Fatalf("isChineseSubTrackInfo(%q, %q) = %v, want %v", one.iso, one.title, got, one.want)
+		}
+	}
+}

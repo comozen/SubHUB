@@ -17,7 +17,7 @@ import (
 	"github.com/tidwall/gjson"
 )
 
-// EmbeddedSubInfo 视频内封的文本型字幕轨
+// EmbeddedSubInfo 视频内封的字幕轨，文本型可导出翻译，位图型只读展示
 type EmbeddedSubInfo struct {
 	Index     int    `json:"index"`
 	Codec     string `json:"codec"`
@@ -25,6 +25,7 @@ type EmbeddedSubInfo struct {
 	Title     string `json:"title"`
 	IsDefault bool   `json:"is_default"`
 	IsForced  bool   `json:"is_forced"`
+	ReadOnly  bool   `json:"read_only"` // 位图字幕（PGS/VobSub）只展示，不能导出或翻译
 }
 
 // 内封字幕轨只随视频文件本身变化，用 mtime + size 判断缓存是否还有效
@@ -39,8 +40,8 @@ var embeddedSubCache = struct {
 	entries map[string]embeddedSubCacheEntry
 }{entries: make(map[string]embeddedSubCacheEntry)}
 
-// ProbeEmbeddedTextSubs 只读文件头，列出视频内封的文本型字幕轨，位图字幕（PGS/VobSub）不在其中
-func ProbeEmbeddedTextSubs(videoFileFullPath string) ([]EmbeddedSubInfo, error) {
+// ProbeEmbeddedSubs 只读文件头，列出视频内封的字幕轨，位图字幕（PGS/VobSub）标记为只读
+func ProbeEmbeddedSubs(videoFileFullPath string) ([]EmbeddedSubInfo, error) {
 
 	// ISO 镜像和 BDMV 伪视频路径 ffprobe 识别不了，直接返回空，免得每次请求都重跑并刷警告
 	if strings.EqualFold(filepath.Ext(videoFileFullPath), common.VideoExtIso) {
@@ -64,7 +65,7 @@ func ProbeEmbeddedTextSubs(videoFileFullPath string) ([]EmbeddedSubInfo, error) 
 		return entry.subs, nil
 	}
 
-	subs, err := probeEmbeddedTextSubs(videoFileFullPath)
+	subs, err := probeEmbeddedSubs(videoFileFullPath)
 	if err != nil {
 		return nil, err
 	}
@@ -80,7 +81,7 @@ func ProbeEmbeddedTextSubs(videoFileFullPath string) ([]EmbeddedSubInfo, error) 
 	return subs, nil
 }
 
-func probeEmbeddedTextSubs(videoFileFullPath string) ([]EmbeddedSubInfo, error) {
+func probeEmbeddedSubs(videoFileFullPath string) ([]EmbeddedSubInfo, error) {
 
 	const args = "-v error -select_streams s -show_entries stream=index,codec_name:stream_tags=language,title:stream_disposition=default,forced -of json"
 	cmdArgs := strings.Fields(args)
@@ -103,7 +104,8 @@ func probeEmbeddedTextSubs(videoFileFullPath string) ([]EmbeddedSubInfo, error) 
 	for i := 0; i < int(gjson.Get(out, "streams.#").Num); i++ {
 		prefix := fmt.Sprintf("streams.%d.", i)
 		codec := gjson.Get(out, prefix+"codec_name").String()
-		if isTextSubtitleCodecName(codec) == false {
+		isText := isTextSubtitleCodecName(codec)
+		if isText == false && isBitmapSubtitleCodecName(codec) == false {
 			continue
 		}
 		subs = append(subs, EmbeddedSubInfo{
@@ -113,6 +115,7 @@ func probeEmbeddedTextSubs(videoFileFullPath string) ([]EmbeddedSubInfo, error) 
 			Title:     gjson.Get(out, prefix+"tags.title").String(),
 			IsDefault: gjson.Get(out, prefix+"disposition.default").Bool(),
 			IsForced:  gjson.Get(out, prefix+"disposition.forced").Bool(),
+			ReadOnly:  isText == false,
 		})
 	}
 
@@ -154,6 +157,19 @@ func isTextSubtitleCodecName(name string) bool {
 		"webvtt",
 		"text",
 		"ttml":
+		return true
+	default:
+		return false
+	}
+}
+
+// isBitmapSubtitleCodecName 位图字幕，只能展示不能导出文本
+func isBitmapSubtitleCodecName(name string) bool {
+	switch strings.ToLower(name) {
+	case "hdmv_pgs_subtitle",
+		"dvd_subtitle",
+		"dvb_subtitle",
+		"xsub":
 		return true
 	default:
 		return false

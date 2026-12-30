@@ -67,9 +67,12 @@ func (cb *ControllerBase) acceptTranslate(videoFPath string, streamIndex int, ou
 
 	// ffprobe 只读文件头，拿源语言不会卡住接口
 	sourceLang := ""
-	if subs, perr := ffmpeg_helper.ProbeEmbeddedTextSubs(videoFPath); perr == nil {
+	if subs, perr := ffmpeg_helper.ProbeEmbeddedSubs(videoFPath); perr == nil {
 		for _, sub := range subs {
 			if sub.Index == streamIndex {
+				if sub.ReadOnly {
+					return models.TaskRecord{}, errors.New("位图字幕轨只读，不支持翻译")
+				}
 				sourceLang = sub.Language
 				break
 			}

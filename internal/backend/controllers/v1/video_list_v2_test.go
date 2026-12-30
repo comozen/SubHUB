@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -201,5 +202,28 @@ func TestOneMovieSubsReturnsFileListWhenPathMapMisses(t *testing.T) {
 	}
 	if len(movieSubsInfo.SubUrlList) != 0 {
 		t.Fatalf("expected empty subtitle url list, got %#v", movieSubsInfo.SubUrlList)
+	}
+}
+
+func TestFillEmbeddedSubDisplayParsesTitleForOldCacheEntry(t *testing.T) {
+	// 旧缓存条目只有原始 language/title，读取时要现算语言展示字段和标题拆分
+	subs := []backend2.EmbeddedSubInfo{
+		{Index: 2, Codec: "hdmv_pgs_subtitle", Language: "chi", Title: "简英双语"},
+		{Index: 3, Codec: "ass", Language: "zhs", Title: "简体中字 (SDH)"},
+	}
+
+	out := fillEmbeddedSubDisplay(subs)
+	if len(out) != 2 {
+		t.Fatalf("len(out) = %d, want 2", len(out))
+	}
+	if out[0].LanguageName != "中文" || out[0].DisplayName != "中英双语" || len(out[0].TitleVariants) != 0 {
+		t.Fatalf("unexpected first sub: %+v", out[0])
+	}
+	if out[1].LanguageName != "中文" || out[1].DisplayName != "简体中文" ||
+		reflect.DeepEqual(out[1].TitleVariants, []string{"SDH"}) == false {
+		t.Fatalf("unexpected second sub: %+v", out[1])
+	}
+	if subs[0].DisplayName != "" || len(subs[0].TitleVariants) != 0 {
+		t.Fatal("input should not be mutated")
 	}
 }
