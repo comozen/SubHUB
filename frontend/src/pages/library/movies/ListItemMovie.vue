@@ -62,6 +62,7 @@
             class="csf-icon-btn--soft"
             :subtitle-url-list="detialInfo?.sub_url_list"
             :video-url="detialInfo?.video_url"
+            :embedded-subs="embeddedSubs"
             :path="data.video_f_path"
             :on-btn-click="openPreview"
           />

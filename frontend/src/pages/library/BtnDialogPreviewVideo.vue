@@ -146,6 +146,10 @@ const props = defineProps({
     type: Array,
     default: () => [],
   },
+  embeddedSubs: {
+    type: Array,
+    default: () => [],
+  },
 });
 
 const SUB_FONT_SIZES = [20, 24, 28, 32, 38, 44];
@@ -238,7 +242,19 @@ const subtitleUrls = computed(() => props.subtitleUrlList ?? []);
 const isMinFontSize = computed(() => subFontSize.value <= SUB_FONT_SIZES[0]);
 const isMaxFontSize = computed(() => subFontSize.value >= SUB_FONT_SIZES[SUB_FONT_SIZES.length - 1]);
 
-const moviTrackLabel = (track) => track.label || track.language || track.codec;
+// 内封轨优先用 SubHUB 自己解析的显示名（按流索引对应），读不到再用播放器读到的容器元数据
+const embeddedSubLabels = computed(() => {
+  const map = new Map();
+  (props.embeddedSubs ?? []).forEach((sub) => {
+    const label = sub.display_name || sub.language_name;
+    if (label) {
+      map.set(sub.index, label);
+    }
+  });
+  return map;
+});
+
+const moviTrackLabel = (track) => embeddedSubLabels.value.get(track.id) || track.label || track.language || track.codec;
 
 // 选择器的取值：'' 关闭 / 外挂字幕 URL / `movi:<内嵌轨 id>`
 const currentSelection = computed(() =>

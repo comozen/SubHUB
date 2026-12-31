@@ -110,6 +110,7 @@
                       class="csf-icon-btn--soft"
                       :subtitle-url-list="item.sub_url_list"
                       :video-url="item.video_url"
+                      :embedded-subs="item.embedded_subs ?? []"
                       :path="item.video_f_path"
                       :on-btn-click="openPreview"
                     />
@@ -143,6 +144,7 @@
     :trigger="false"
     :subtitle-url-list="subListTarget.sub_url_list"
     :video-url="subListTarget.video_url"
+    :embedded-subs="subListTarget.embedded_subs ?? []"
     :path="subListTarget.video_f_path"
     :on-btn-click="openPreview"
   />
